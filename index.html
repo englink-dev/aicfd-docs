@@ -423,7 +423,7 @@ repo 마다 들어 있는 <strong>복사본</strong>이다. 그래서 한쪽을 
 <h3 id="_5">학습 루프<a class="headerlink" href="#_5" title="Permanent link">#</a></h3>
 <pre><code>Workspace(fold 단위) → Trainer(epoch 단위) → finalize_fold
 </code></pre>
-<p><code>scripts/train.py</code> 가 fold 를 순회하고, 각 fold 안에서 epoch 을 돌리며 검증 지표가 개선되지 않으면 조기 종료한다
+<p><code>scripts/train.py</code> 가 fold 를 순회하고, 각 fold 안에서 epoch 을 돌리며 검증 loss 가 개선되지 않으면 조기 종료한다
 (patience 초과 시 최고 성능 checkpoint 로 복원). fold 종료 시 post-hoc EMA 후보를 골라 test 를 돌리고 결과 csv 를 쓴다.</p>
 <h3 id="_6">데이터 적재<a class="headerlink" href="#_6" title="Permanent link">#</a></h3>
 <div class="tw"><table>

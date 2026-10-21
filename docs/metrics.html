@@ -250,8 +250,8 @@ test_metric_names: ['mae', 'mse', 'rmse', 'wmape%', 'rel_l2%', 'r2']  # 테스�
 <p>물리량을 다루는 3종은 모든 지표를 물리 단위에서 한 번에 계산한다. 상대 지표를 <code>nondim</code> 공간에서
 따로 구할 필요는 없다. 샘플 단위로 계산하면 샘플마다 붙는 스칼라 계수가 분자와 분모에서 상쇄돼서
 두 공간의 값이 같아지기 때문이다.</p>
-<p><code>nondim</code> 공간 지표를 쓰는 곳은 <strong>조기 종료</strong> 하나뿐이다. 서로 다른 fold 와 epoch 를 견줘야 하는
-판정이라, 풍속으로 정규화된 값이어야 비교가 성립한다.</p>
+<p><strong>조기 종료</strong>는 이 지표들을 보지 않는다. 가중치를 고르는 값은 loss 이고, loss 는 학습 공간인 <code>nondim</code> 에서 계산한다.
+풍속으로 정규화된 값이라 서로 다른 fold 와 epoch 를 견줄 수 있다. 자세한 것은 <a href="#early-stop">조기 종료와 EMA 선택</a> 에 있다.</p>
 <h2 id="aggregation">샘플 단위와 집계<a class="headerlink" href="#aggregation" title="Permanent link">#</a></h2>
 <p>지표는 <strong>샘플 하나씩 계산한 뒤 샘플끼리 평균</strong>낸다. 여기서 샘플이 무엇인지는 경로마다 물리적으로 정해져 있다.</p>
 <div class="tw"><table>
@@ -267,11 +267,11 @@ test_metric_names: ['mae', 'mse', 'rmse', 'wmape%', 'rel_l2%', 'r2']  # 테스�
 <td>이미지 1장</td>
 </tr>
 <tr>
-<td>3D 학습·검증</td>
+<td>3D 학습, 3D 확산 모델의 검증</td>
 <td>깊이 윈도우 1개</td>
 </tr>
 <tr>
-<td>3D 테스트</td>
+<td>3D 회귀 모델의 검증, 3D 테스트</td>
 <td>케이스 전체 (<code>(1,c,d,h,w)</code> 로 접어서 전달)</td>
 </tr>
 <tr>
@@ -298,7 +298,7 @@ pred = preds_tuple[j][i][:, dom_flag]   # (c,n)
 3D 경로는 입력 dict 를 지우기 전에 케이스별 마스크를 미리 확보해 두고, latent 계열은 인코딩하기 전에
 화소 해상도 마스크를 따로 챙겨 둔다.</p>
 <p>mesh 모델은 모든 vertex 가 fluid 라 고를 것이 없다. 대신 vertex 질량으로 <strong>면적가중</strong>한다 — <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1111em;vertical-align:-0.3061em;"></span><span class="mop op-symbol small-op" style="margin-right:0.1945em;position:relative;top:-0.0006em;">∫</span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">⋅</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal">A</span><span class="mord">/</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-symbol small-op" style="margin-right:0.1945em;position:relative;top:-0.0006em;">∫</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal">A</span></span></span></span>.
-이렇게 해야 vertex 가 촘촘한 쪽으로 지표가 쏠리지 않는다.</p>
+이렇게 해야 vertex 가 촘촘한 쪽으로 지표가 쏠리지 않는다. 학습 loss 도 같은 vertex 질량으로 가중한다.</p>
 <p>fluid 한정이 걸리지 않는 경로도 있다. contour AE 는 Collator 가 마스크를 넘기지 않고, 도메인 AE 는 복원 대상이
 마스크 자체라서 캔버스 전체로 계산한다. building 2종의 확산 계열 평가도 마찬가지로 캔버스 전체다.</p>
 <h2 id="interpretation">해석 기준<a class="headerlink" href="#interpretation" title="Permanent link">#</a></h2>
@@ -332,35 +332,43 @@ pred = preds_tuple[j][i][:, dom_flag]   # (c,n)
 <a href="validation.html#error-energy">실측 결과</a> 에서 분해해 두었다.</p>
 </div>
 <h2 id="early-stop">조기 종료와 EMA 선택<a class="headerlink" href="#early-stop" title="Permanent link">#</a></h2>
+<p>어느 가중치를 쓸지는 로그에 찍히는 지표가 아니라 <strong>loss</strong> 로 고른다. 조기 종료하는 모델은 epoch 마다 검증 loss 를 재서
+가장 낮은 epoch 의 가중치를 쓴다. post-hoc EMA 로 고르는 모델은 fold 가 끝난 뒤 후보마다 같은 loss 를 재서 가장 낮은 후보를 쓴다.</p>
 <div class="tw"><table>
 <thead>
 <tr>
 <th>경로</th>
-<th>조기 종료 기준</th>
+<th>검증에서 예측을 만드는 방식</th>
+<th>가중치를 고르는 loss</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>회귀 (물리량)</td>
-<td><code>nondim</code> 공간 <code>mae</code> 를 채널 수로 정규화한 값</td>
+<td>회귀 2D, AE, mesh</td>
+<td>forward 한 번</td>
+<td>학습 loss 와 같은 식. aux 항과 VQ codebook 항도 들어간다</td>
 </tr>
 <tr>
-<td>회귀 (렌더)</td>
-<td><code>[0,255]</code> 화소값 <code>mae</code> 의 필드 합</td>
+<td>회귀 3D</td>
+<td>context 없이 시작해서, 예측한 단면을 context 로 이어 붙여 케이스 전체를 생성한다</td>
+<td>생성한 케이스에 학습 loss 와 같은 식을 적용한다</td>
 </tr>
 <tr>
 <td>확산</td>
-<td>학습 공간(<code>edm</code>/<code>ldm</code>) MSE 합</td>
-</tr>
-<tr>
-<td>mesh</td>
-<td><code>nondim</code> 공간 <code>mae</code> 의 필드 합</td>
+<td>sampler 로 생성한다. latent 모델은 생성한 latent 를 AE 로 decode 한다</td>
+<td>생성한 결과와 정답의 제곱오차</td>
 </tr>
 </tbody>
 </table></div>
-<p>post-hoc EMA 선택은 EMA 표준편차 후보를 여러 개 재구성해 각각 평가한 뒤 제일 좋은 것을 고르는 절차다.
-점수는 평가 경로를 그대로 타므로 물리 단위에서 나오고, 필드마다 채널 수로 나눠 더한다. 후보끼리는 같은 fold,
-같은 epoch 의 가중치를 견주는 것이라 정규화 공간을 따로 맞출 필요가 없다.</p></main>
+<p>loss 는 필드 공간에서 계산한다. 물리량 모델은 <code>nondim</code>, 렌더 모델은 <code>[-1,1]</code> 이다. latent 공간에서는 계산하지 않는다.</p>
+<p>검증의 예측은 테스트와 같은 방식으로 만든다. 3D 회귀 모델은 학습할 때 앞 단면의 정답을 context 로 받지만, 테스트에서는 자기가 예측한 단면을
+이어 붙인다. 정답 context 로 검증하면 테스트에서 단면을 따라 누적되는 오차가 loss 에 들어가지 않는다. 그래서 검증도 케이스 전체를 생성해서 잰다.
+생성한 결과에는 aux 출력이 없어서, 이 경우의 loss 에는 aux 항이 없다.</p>
+<p>확산 모델은 전부 post-hoc EMA 로 고른다. post-hoc EMA 선택은 정지 지점과 EMA 표준편차 후보를 snapshot 에서 재구성하고, 후보마다 loss 를 재는
+절차다. 후보마다 검증 케이스 일부를 sampler 로 생성한다. 생성한 결과에는 noise level 이 없으므로, 학습 loss 에 있는 noise level 별 가중 없이
+제곱오차를 그대로 쓴다.</p>
+<p>확산 모델이 epoch 마다 재는 검증 값은 noise 를 더한 정답을 한 번 denoise 한 오차다. 이 값은 학습이 진행되는지를 보는 곡선이고,
+가중치를 고르는 데는 쓰지 않는다.</p></main>
 </div>
 <div class="controls">
   <button id="themebtn" title="라이트/다크">&#9681;</button>

@@ -615,7 +615,7 @@ gradient 크기까지 계수와 무관하다. 이 계수로 옮기면 중앙값�
 </ul>
 <p>게다가 이 모델은 loss 가 L1 이라 꼬리에 끌려가지 않는다. 큰 값이 선형으로만 기여하기 때문이다.
 제곱 loss 였다면 상위 0.1% 가 gradient 를 좌우했겠지만, L1 은 그렇지 않다. 잘라서 얻을 것이 없다는 뜻이다.</p>
-<p>그래서 학습 target 은 변환값을 그대로 vertex 로 투영한 것이고, physical 진리값(<code>target_wss</code>)과는
+<p>그래서 학습 target 은 변환값을 그대로 vertex 로 투영한 것이고, physical 진리값(<code>target_physical</code>)과는
 상수배 관계다. 자르지 않으니 비강 밸브 제트 같은 실제 hotspot 도 target 에 남는다.</p>
 <div class="prop" id="remark-8">
 <p><span class="lbl">Remark 8 — 면적가중은 remesh 에 불변</span></p>
