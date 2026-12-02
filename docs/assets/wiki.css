@@ -1,0 +1,48 @@
+/* Shared reading layout for the human-facing wiki. */
+:root { --maxw: 1440px; }
+body { line-height: 1.85; word-break: keep-all; overflow-wrap: break-word; }
+main { padding: 3rem 3rem 6rem; }
+main > h1:first-child { margin-top: 0; }
+h1 { font-size: 2rem; line-height: 1.38; border-bottom: 0; margin-bottom: 1.2rem; }
+h2 { margin-top: 3.2rem; padding-top: .35rem; font-size: 1.4rem; }
+h3 { margin-top: 2rem; font-size: 1.1rem; }
+h4 { margin-top: 1.6rem; font-size: 1rem; }
+p { margin: .9rem 0 1.2rem; }
+.lead { font-size: 1.1rem; line-height: 1.9; color: var(--fg); margin-bottom: 1.65rem; }
+.key-result { padding: .5rem 1.25rem; border-left: 4px solid var(--accent); background: var(--soft); border-radius: 0 8px 8px 0; margin: 1.5rem 0 2rem; }
+.key-result p { margin: .5rem 0; }
+.tw { margin: 1.25rem 0 1.75rem; }
+table { font-size: .88rem; line-height: 1.75; }
+th,td { padding: .65rem .8rem; }
+td a, td code, .implementation a { overflow-wrap: anywhere; }
+td { min-width: 6rem; }
+td p { margin: 0; }
+details { margin: 1.15rem 0; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+summary { cursor: pointer; font-weight: 650; padding: .8rem 1rem; line-height: 1.65; }
+summary::marker { color: var(--accent); }
+details[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: .85rem; }
+details > :not(summary) { margin-left: 1.2rem; margin-right: 1.2rem; }
+details > :last-child { margin-bottom: 1.2rem; }
+.details-body,.detail-body { padding-bottom: .1rem; }
+details h2,details h3 { margin-top: 1.7rem; }
+.wiki-figure { margin: 1.8rem 0 2rem; padding: 1.2rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.wiki-figure img { display: block; max-width: 100%; width: 100%; height: auto; border-radius: 7px; }
+.wiki-figure > svg,.wiki-figure > .diagram > svg { display: block; width: 100%; height: auto; }
+.wiki-figure svg text { font-family: inherit; }
+.wiki-figure figcaption,.caption { color: var(--muted); font-size: .85rem; line-height: 1.75; margin: .9rem 0 0; }
+.wiki-figure figcaption a { overflow-wrap: anywhere; }
+.flow-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .75rem; list-style: none; margin: 0; padding: 0; counter-reset: flow-step; }
+.flow-step { counter-increment: flow-step; min-width: 0; margin: 0; padding: .9rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: .9rem; line-height: 1.65; }
+.flow-step::before { content: counter(flow-step); display: block; margin-bottom: .5rem; color: var(--accent); font-size: .82rem; font-weight: 750; }
+.flow-step strong,.flow-step span { display: block; }
+.flow-step span { margin-top: .4rem; color: var(--muted); font-size: .84rem; }
+.katex-display { margin: 1.2rem 0 1.4rem; padding: 1rem; background: var(--card); }
+.prop { margin-top: 1.5rem; }
+.proof { line-height: 1.85; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.anchor-alias { scroll-margin-top: 1.5rem; }
+@media (min-width: 951px) { body.collapsed main { max-width: 1120px; margin: 0 auto; padding-left: 3rem; } }
+@media (max-width: 1100px) and (min-width: 951px) { main { padding-left: 2rem; padding-right: 2rem; } .flow-steps { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 950px) { main,body.collapsed main { padding: 3.6rem 1.25rem 5rem; } h1 { font-size: 1.75rem; } h2 { font-size: 1.3rem; } #menubtn { left: .65rem; top: .6rem; } #sidebar { padding-top: 3.4rem; } }
+@media (max-width: 600px) { body { font-size: 15px; line-height: 1.85; } .lead { font-size: 1rem; } .flow-steps { grid-template-columns: repeat(2,minmax(0,1fr)); } .wiki-figure { padding: .75rem; margin: 1.4rem 0; overflow-x: auto; } .wiki-figure > svg,.wiki-figure > .diagram > svg { min-width: 620px; } .wiki-figure img { min-width: 0; } .wiki-figure:has(>svg)::after,.wiki-figure:has(>.diagram>svg)::after { content: '도식은 가로로 밀어 볼 수 있습니다.'; display: block; color: var(--muted); font-size: .75rem; margin-top: .7rem; } th,td { padding: .55rem .65rem; } .tw table { min-width: 530px; } details > :not(summary) { margin-left: .8rem; margin-right: .8rem; } .katex-display { padding: .75rem; } }
+@media print { #sidebar,#menubtn,.controls,#progress { display: none; } main { padding: 0; } .layout { display: block; } details { break-inside: avoid; } .wiki-figure { break-inside: avoid; } a { color: inherit; } }

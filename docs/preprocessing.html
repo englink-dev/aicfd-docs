@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>전처리 파이프라인</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.4/dist/katex.min.css">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
 <style>
 :root {
   --bg:#fbfbf9; --fg:#1c1b19; --muted:#6b6862; --line:#e2ded6; --card:#fff;
@@ -95,6 +95,7 @@ body.collapsed main{padding-left:3.2rem}
   h1{font-size:1.55rem}h2{font-size:1.2rem}
 }
 </style>
+<link rel="stylesheet" href="assets/wiki.css">
 </head>
 <body>
 <div id="progress"></div>
@@ -112,282 +113,93 @@ body.collapsed main{padding-left:3.2rem}
 <a class="" href="troubleshooting.html">장비 이슈</a>
 <a class="" href="validation.html">실측</a>
 <a class="" href="history.html">이력</a></div>
-  <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">전처리 파이프라인</a>
-<a class="toc-l2" href="#grid" data-target="grid">grid 모델</a>
-<a class="toc-l3" href="#interpolation-guard" data-target="interpolation-guard">보간 안전장치</a>
-<a class="toc-l3" href="#clip" data-target="clip">O(1) clip</a>
-<a class="toc-l3" href="#minmax" data-target="minmax">양자화 범위</a>
-<a class="toc-l3" href="#building-physical-h5" data-target="building-physical-h5">건물 물리량 H5와 학습 높이</a>
-<a class="toc-l3" href="#fluid-zone" data-target="fluid-zone">fluid 영역 정의</a>
-<a class="toc-l2" href="#nasal-physical-h5" data-target="nasal-physical-h5">비강 물리량 단면과 H5</a>
-<a class="toc-l2" href="#mesh" data-target="mesh">mesh 모델</a>
-<a class="toc-l3" href="#section-area" data-target="section-area">vertex 마다의 단면적</a></div>
+  <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">전처리 — CFD 결과를 학습 데이터로 옮기기</a>
+<a class="toc-l2" href="#grid" data-target="grid">grid 모델 — 위치가 정해진 단면으로 읽기</a>
+<a class="toc-l3" href="#fluid-zone" data-target="fluid-zone">fluid 영역 — 값이 유효한 위치 정하기</a>
+<a class="toc-l3" href="#interpolation-guard" data-target="interpolation-guard">샘플링 — 각 위치의 물리값 읽기</a>
+<a class="toc-l3" href="#clip" data-target="clip">clip — Fluent contour 의 범위 적용하기</a>
+<a class="toc-l3" href="#minmax" data-target="minmax">양자화 — 물리값을 작은 파일로 저장하기</a>
+<a class="toc-l3" href="#building-physical-h5" data-target="building-physical-h5">건물 — 학습에 사용할 높이</a>
+<a class="toc-l2" href="#nasal-physical-h5" data-target="nasal-physical-h5">비강 physical — 통로를 가로지르는 단면</a>
+<a class="toc-l2" href="#mesh" data-target="mesh">mesh 모델 — 벽면의 WSS 를 읽기</a>
+<a class="toc-l3" href="#section-area" data-target="section-area">단면적 — 각 벽점이 속한 통로의 크기</a>
+<a class="toc-l2" href="#implementation" data-target="implementation">구현과 연결된 설명</a></div>
 </nav>
-<main><h1 id="_1">전처리 파이프라인<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
-<p>CFD 해석 결과를 학습용 h5 로 바꾸는 과정이다. grid 모델과 mesh 모델은 거치는 단계가 달라서 따로 본다.</p>
-<h2 id="grid">grid 모델<a class="headerlink" href="#grid" title="Permanent link">#</a></h2>
-<p>건물·실내 물리량 grid 는 Fluent 점군을 정규 격자로 옮긴다.</p>
-<pre><code>해석 결과 점군(.ip) → RBF 보간 → 정규 격자 fp32 → O(1) clip → uint16 양자화 → h5
-</code></pre>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>단계</th>
-<th>코드</th>
-<th>하는 일</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>보간</td>
-<td><code>scripts/preprocess/rbfi.py</code>, <code>pp_utils.py</code></td>
-<td>점군을 격자로 옮긴다. 국소 RBF, 이웃 150개. 좌표는 <strong>격자 단위</strong>로 넘긴다 (<a href="design-notes.html#rbf-units">이유</a>)</td>
-</tr>
-<tr>
-<td>마스크</td>
-<td><code>section_utils.py</code> 또는 <code>preprocess.py</code></td>
-<td>fluid 영역을 정한다</td>
-</tr>
-<tr>
-<td>clip</td>
-<td><code>compressor.py</code></td>
-<td>물리 원리 기준 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 크기를 기준으로 임계값을 정해 극단값만 자른다</td>
-</tr>
-<tr>
-<td>양자화</td>
-<td><code>compressor.py</code></td>
-<td>필드별 고정 범위로 uint16 변환</td>
-</tr>
-</tbody>
-</table></div>
-<p>pixel space 모델(aicfd-grid-building-rgb, aicfd-grid-nasal-rgb)은 해석 결과를 렌더한 이미지의 바이트를 그대로 저장한다.
-비강 물리량 grid 는 <a href="#nasal-physical-h5">퍼텐셜 등위면에서 만든 단면</a>에 CFD 값을 보간한다.</p>
-<h3 id="interpolation-guard">보간 안전장치<a class="headerlink" href="#interpolation-guard" title="Permanent link">#</a></h3>
-<p>국소 RBF 는 도메인 경계에서 물리적으로 말이 안 되는 overshoot 를 만들 수 있다. 보간 단계가 이걸 직접 잡는데,
-<strong>필드마다 따로 판정해서 따로 되돌린다.</strong></p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>필드</th>
-<th>판정</th>
-<th>되돌림</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>velocity</td>
-<td>예측 벡터 크기가 이웃 벡터 크기 최댓값의 2배 초과</td>
-<td>velocity 채널만 최근접값</td>
-</tr>
-<tr>
-<td>스칼라(pressure, k, temperature)</td>
-<td>예측 절댓값이 이웃 절댓값 최댓값의 2배 초과</td>
-<td>해당 채널만 최근접값</td>
-</tr>
-<tr>
-<td>NaN·∞</td>
-<td>값이 NaN 이거나 ∞</td>
-<td>행 전체 최근접값</td>
-</tr>
-</tbody>
-</table></div>
-<p>여기서 중요한 것은 판정을 <strong>필드마다 따로</strong>, 그리고 <strong>값의 크기로</strong> 한다는 점이다. 한 필드에서 이상값이 나와도
-다른 필드는 그대로 두고, 값이 어느 구간에 있는지가 아니라 절댓값이나 벡터 크기가 얼마인지를 본다. 왜 그렇게 했는지는
-<a href="design-notes.html#interpolation-guard">보간 안전장치 설계</a> 에 있다.</p>
-<p>마지막에 NaN·∞ 검사를 한 번 더 하기 때문에, 깨진 h5 가 완료로 기록되는 일은 없다.</p>
-<h3 id="clip">O(1) clip<a class="headerlink" href="#clip" title="Permanent link">#</a></h3>
-<p>보간 안전장치를 지나고도 남아 있는 극단값은 대부분 실제로 일어난 현상이다 — 고압부, 고전단, 제트. 그래서 자르면
-그만큼 정보가 없어진다. 그래도 임계값을 두는 이유는, 그런 값이 몇 개만 있어도 L2 계열 지표와 정규화에
-쓰는 표준편차가 크게 달라지기 때문이다.
-임계값을 어디에 두느냐는 두 모델이 다르다.</p>
-<h4 id="clip-building">aicfd-grid-building-physical — 양자화 범위가 곧 임계값</h4>
-<p>이 모델은 데이터가 커서 uint16 <a href="#minmax">양자화</a> 가 선택 사항이 아니다. 양자화는 저장 범위를
-정해야 하고, 범위를 정하면 그 바깥은 자를 수밖에 없다. 그래서 여기서 clip 은 별도의 정제 단계가 아니라
-양자화의 일부이고, 임계값과 저장 범위가 같은 숫자다.</p>
-<p>범위는 필드별 최소·최대와 평균, quantile 을 놓고 사람이 정한다. velocity 는 성분별 ±150 m/s,
-pressure 는 −12500 ~ 3500 Pa, k 는 0 ~ 1500 m²/s² 다. 최대 풍속이 44 m/s 이므로 velocity 임계값은 그 3.4배,
-pressure 임계값은 같은 풍속의 동압(1186 Pa)의 열 배쯤 된다. 저장 범위를 넉넉히 잡아 두고
-그 바깥으로 나가는 값만 걸러낸다.</p>
-<h4 id="clip-indoor">aicfd-grid-indoor-physical — 데이터 분포에서 뽑은 임계값</h4>
-<p>풍속이 조건 입력이 아니므로 <strong>절대값</strong>을 기준으로 자른다. 임계값도 사람이 눈대중으로 정한 숫자가 아니라
-데이터 분포에서 계산한다. 규칙은 두 필드 공통으로 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1.6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">99.9</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord text"><span class="mord hangul_fallback">판정값</span></span><span class="mclose">)</span></span></span></span> 이다. 판정값의 p99.9 를 구한 다음 거기에
-1.6 을 곱한 값을 임계값으로 쓴다. 아래 표의 숫자들은 이 규칙으로 한 번 정해서 코드에 고정해 둔 값이고,
-실제 전처리는 샘플마다 이 고정 임계값과 비교한다. 이쪽은 <strong>잘려 나가는 값이 훨씬 적다</strong>.</p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>필드</th>
-<th>판정값</th>
-<th>clip</th>
-<th>상수</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>velocity</td>
-<td>성분 절댓값 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mord">∣</span></span></span></span></td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.2222em;">V</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">+</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.2222em;">V</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">]</span></span></span></span></td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.2222em;">V</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.6292</span></span></span></span> m/s (0.0110% 화소)</td>
-</tr>
-<tr>
-<td>temperature</td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣Δ</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord">∣</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">Δ</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">ref</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣Δ</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord">∣</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">50.5915</span></span></span></span> °C (0.0335% 화소)</td>
-</tr>
-</tbody>
-</table></div>
-<p>제대로 돌아가고 있다면 잘려 나가는 화소는 필드당 0.01~0.05% 다. 이보다 많이 잘린다면 임계값이 잘못된 것이 아니라
-보간 단계에서 아티팩트가 남았다고 보고 그쪽을 확인한다.</p>
-<p>clip 은 압축 직전에 샘플 단위로 판정하고, 저장되는 값은 여전히 물리 단위다.
-velocity 는 성분별로 자른다. 벡터 크기를 잘라 버리면 방향까지 같이 바뀌기 때문이다.</p>
-<p>mesh 모델은 어느 단계에서도 자르지 않는다. 저장된 WSS 도 학습 target 도 해석 결과 그대로다.
-분포의 꼬리를 확인해 보니 잘라낼 만한 뾰족한 값이 없었기 때문이다
-(<a href="nondim.html#wss-clip">WSS nondimensionalization — 꼬리를 자르지 않는 이유</a>).</p>
-<h3 id="minmax">양자화 범위<a class="headerlink" href="#minmax" title="Permanent link">#</a></h3>
-<p>clip 을 지난 값은 uint16 으로 양자화해 저장한다. 이때 필드마다 저장 범위를 하나씩 정해 두는데,
-이 범위가 나중에 그대로 dequantization 계수가 된다.</p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>모델</th>
-<th>필드</th>
-<th>범위</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>aicfd-grid-indoor-physical</td>
-<td>velocity</td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">2.7</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2.7</span><span class="mclose">]</span></span></span></span> m/s</td>
-</tr>
-<tr>
-<td></td>
-<td>temperature</td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">95</span><span class="mclose">]</span></span></span></span> °C</td>
-</tr>
-<tr>
-<td>aicfd-grid-building-physical</td>
-<td>velocity</td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">150</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">150</span><span class="mclose">]</span></span></span></span> m/s</td>
-</tr>
-<tr>
-<td></td>
-<td>pressure</td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">12500</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">3500</span><span class="mclose">]</span></span></span></span> Pa</td>
-</tr>
-<tr>
-<td></td>
-<td>k</td>
-<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1500</span><span class="mclose">]</span></span></span></span></td>
-</tr>
-</tbody>
-</table></div>
-<p>이 범위가 있어야 uint16 저장값을 물리값으로 되돌릴 수 있다. 같은 uint16 값이라도 범위가 다르면 다른
-물리값으로 읽힌다. 그래서 범위는 데이터셋, 그리고 그 데이터로 학습한 checkpoint 와 늘 같이 다녀야 하고, 학습에 쓴 범위는 각 run 의
-얼려둔 설정에 남아 있다.</p>
-<p>aicfd-grid-building-physical 의 범위는 보간 안전장치가 없던 시절 기준이라 실제 분포보다 넉넉하다. 범위를 좁히면
-uint16 한 단계가 나타내는 물리값 간격이 작아져서 양자화 오차가 줄어든다. 다만 범위를 바꾸면 재학습까지 따라오므로, 절차는 <a href="runbook.html#building-regen">운영 절차</a> 를 따른다.</p>
-<h3 id="building-physical-h5">건물 물리량 H5와 학습 높이<a class="headerlink" href="#building-physical-h5" title="Permanent link">#</a></h3>
-<p>1,392케이스의 물리량은 마스크와 맞도록 픽셀 중심에서 보간한다. 건물 마스크는 각 고체 단면의 합집합으로 만든다.</p>
-<ul>
-<li><code>h5/fp32/gt</code> 에는 전체 높이의 fp32 물리량 원본을 보관한다.</li>
-<li><code>h5/uint16/gt</code> 에는 같은 높이의 압력·속도·TKE 를 uint16 으로 양자화해 보관한다.</li>
-<li><code>h5/uint16/gt_z_fluent</code> 는 높이 범위를 줄인 학습용 H5 다. 기본 학습은 로컬 <code>data/h5/uint16/gt_z_fluent</code> 를 읽는다.</li>
-</ul>
-<p>케이스별 Fluent journal 에서 압력과 속도 그림을 모두 지정한 높이 중 가장 높은 값을 찾는다. 아래부터 그 높이까지 원래 격자를 쓰고,
-그보다 위에도 건물이 있으면 마지막 건물 단면까지 포함한다. H5 에는 journal 에서 찾은 높이와 실제로 남긴 단면의 높이(mm)가 들어 있다.
-<a href="runbook.html#5-uint16">압축 및 높이 절단 절차</a></p>
-<h3 id="fluid-zone">fluid 영역 정의<a class="headerlink" href="#fluid-zone" title="Permanent link">#</a></h3>
-<p>fluid 영역을 정하는 방식은 모델마다 다르다. 형상과 해석 영역의 포함 관계가 서로 반대라서 그렇다.
-building 은 해석 영역인 상자 안에 건물이 장애물로 들어 있고, indoor 는 반대로 벽이 해석 영역을 바깥에서 둘러싼다.</p>
-<div class="tw"><table>
-<thead>
-<tr>
-<th>모델</th>
-<th>정의</th>
-<th>포함 관계</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>aicfd-grid-building-physical, aicfd-grid-building-rgb</td>
-<td><code>domain_mask = 255 − geo_mask</code>, <code>geo_mask</code> 는 z 슬라이스별 obj 단면 래스터</td>
-<td>obj ⊂ 해석 영역 (풍동 상자 안의 장애물)</td>
-</tr>
-<tr>
-<td>aicfd-grid-indoor-physical</td>
-<td>obj 그룹별 단면 래스터의 여집합 ∩ CFD 점군 bounding box</td>
-<td>obj ⊃ 해석 영역 (벽 두께를 가진 방 형상이 유체를 감싼다)</td>
-</tr>
-</tbody>
-</table></div>
-<p>indoor 는 단면 면적이 <code>ROOM_FACE_AREA</code>(3.0 m²)를 넘는 면을 방의 벽으로 보고 제외한다. 가구는 커야 1.3 m² 이고
-방 단면은 12.03 m² 다. 두 값이 열 배 가까이 떨어져 있어서 그 사이 어디에 임계값을 두어도 결과가 같다.</p>
-<p>설계 근거와 검토된 대안은 <a href="design-notes.html#fluid-zone">fluid 영역 정의</a> 참고.</p>
-<h4 id="fluid-criterion">fluid 판정 기준<a class="headerlink" href="#fluid-criterion" title="Permanent link">#</a></h4>
-<p>grid 모델에서 fluid 판정은 <strong><code>domain_mask != 0</code></strong> 이다. 반투명(안티에일리어싱) 경계 화소도 해석 영역에 포함된다.
-metric 의 <code>dom_flag</code> 정의(<code>.bool()</code>)와 같은 기준이다.</p>
-<p>예외는 <code>nondim</code> 통계 집계로, 일부 스크립트가 <code>==255</code> 를 쓴다. 두 기준의 통계 차이는 무시할 수준이다 —
-안티에일리어싱은 값을 0 쪽으로만 당기므로 상단 꼬리를 건드리지 않는다.</p>
-<h4 id="antialiasing">안티에일리어싱<a class="headerlink" href="#antialiasing" title="Permanent link">#</a></h4>
-<p>두 building 계열과 indoor 계열 모두 마스크가 안티에일리어싱돼 있다. 다만 <strong>슬라이스 하나만 보고 판단하면 안 된다.</strong></p>
-<p>렌더러가 축정렬 경계를 화소에 딱 맞춰 스냅하기 때문이다. 그래서 형상이 없는 z 는 값이 한 종류뿐이고,
-축정렬 벽만 있는 z 는 0 과 255 두 종류만 나온다. 중간값은 사선이나 곡면이 있는 z 에서만 생긴다.</p>
-<p>경계 화소의 값은 커버리지만큼 감쇠돼 있어 물리값이 아니다. 자세한 결과는
-<a href="../index.html#repo-deltas">모델별 차이 — aicfd-grid-indoor-physical</a> 의 경고를 참고.</p>
-<h2 id="nasal-physical-h5">비강 물리량 단면과 H5<a class="headerlink" href="#nasal-physical-h5" title="Permanent link">#</a></h2>
-<p><a href="../index.html#aicfd-grid-nasal-physical">aicfd-grid-nasal-physical</a> 은 비강 안에서 구한 조화 퍼텐셜의 등위면을
-nasal RGB 의 정면 방향에 맞춰 평면에 투영한다. 행은 위에서 아래로,
-열은 환자의 오른쪽에서 왼쪽으로 진행한다. 점유율·기하·압력·속도가 같은 위치를 가리키도록 모든 공간 채널이 같은 픽셀 순서를 쓴다.</p>
-<p>OMV 는 <code>h5/fp32/gt</code> 와 <code>h5/uint16/gt</code> 에 이 데이터를 보관한다. 기본 학습은 로컬 <code>data/h5/uint16/gt</code> 를 읽는다.
-압력과 속도를 uint16 으로 양자화하고, 점유율과 기하는 float32 로 저장한다. H5 속성 <code>grid_method</code> 에 투영 방식을 기록한다.
-<a href="history.html#nasal-physical-projection">투영 변경 이력과 Airvue 체크포인트</a></p>
-<h2 id="mesh">mesh 모델<a class="headerlink" href="#mesh" title="Permanent link">#</a></h2>
-<p>aicfd-mesh-nasal-physical 은 격자화 단계가 없다. 해석 결과의 삼각형 표면 mesh 와 면 중심 WSS 를 그대로 h5 에 담고,
-전처리가 벽면 mesh 만으로 cavity 부피를 계산해 <code>volume</code> 으로 함께 저장한다(divergence theorem, 경계 루프 캡).</p>
-<p>담기 전에 <strong>좌표가 같은 노드를 합친다</strong>. CGNS 는 표면을 한 덩어리로 내보내면서도 패치 이음매의 노드를
-두 번 적어 두는데(케이스당 1.7% 남짓), 그대로 쓰면 벽면이 위상적으로 여러 조각이 된다. 그러면 Laplacian 이 조각마다
-끊겨 확산이 이음매를 넘지 못하고, 부피 계산도 이음매를 개구부로 보고 캡을 씌운다. 합치고 나면 전 케이스가 한 덩어리가
-되고 경계 루프는 콧구멍과 인두만 남는다(3~4개). 면 데이터는 손대지 않으므로 WSS·면적은 그대로다.</p>
-<h3 id="section-area">vertex 마다의 단면적<a class="headerlink" href="#section-area" title="Permanent link">#</a></h3>
-<p>WSS 는 국소 유속이 정하고, 국소 유속은 유량을 통로 단면적으로 나눈 값이다. 그런데 단면적은 한 점에서
-볼 수 있는 값이 아니다. 벽 건너편까지 봐야 나오기 때문에, 벽면을 따라 확산하는 net 은 이 값을 스스로 만들지
-못한다. 그래서 전처리가 미리 계산해 vertex 마다 스칼라 하나씩 붙여 준다.</p>
-<p>문제는 어느 면으로 자르느냐다. 유량을 재려면 자르는 면이 유속을 가로질러야 하는데, 비강은 콧구멍에서 위로
-올라갔다가 비인두에서 뒤로 눕고 다시 아래로 꺾인다. 콧구멍과 하인두의 평균 유속 방향이 157도 벌어져 있어서,
-축 하나를 고정해 놓고 자르면 한쪽에서 맞을 때 다른 쪽에서 어긋난다.</p>
-<p>중심선을 긋고 그 접선에 수직인 평면으로 자르는 방법도 통하지 않는다. 그 평면이 유속에 수직인 곳은 중심선이
-지나는 한 점뿐이고, 통로가 휘면 그 점에서 멀어질수록 면이 유속과 비스듬해진다. 비스듬하게 자른 단면은 실제보다
-넓게 나온다. <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span> 를 통로 진행방향과 절단면 법선 사이의 각이라 하면</p>
-<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">A</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">0</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span>
-<p>이므로, 면을 길이방향에 가깝게 눕힐수록 값이 커진다.</p>
-<p>그래서 평면으로 자르는 대신 cavity 안에서 라플라스 방정식을 푼다.</p>
-<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0585em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord">∇</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span><span class="mord mathnormal">φ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span></span>
-<p>콧구멍에서 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">φ</span></span></span></span> 를 0, 인두에서 1 로 두고, 벽으로는 유량이 빠져나가지 않게 한다. 퍼텐셜 유동에서
-속도는 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord">∇</span><span class="mord mathnormal">φ</span></span></span></span> 이고 등위면 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">φ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 는 정의상 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord">∇</span><span class="mord mathnormal">φ</span></span></span></span> 에 수직이므로, 등위면은 한 점이 아니라 면 위 모든
-점에서 유속을 가로지른다. 평면에서 생기던 각도 오차가 아예 생기지 않는다.</p>
-<p>cavity 는 벽면만으로 만든다. 벽면에 뚫린 곳이 콧구멍 둘과 인두 하나뿐이라, 셋을 centroid fan 으로 막으면
-닫힌 표면이 되고 그 안쪽을 채우면 공기가 차지하는 영역이 나온다.</p>
-<p>넓이는 복셀 수를 세서 구하지 않는다. 격자에 비스듬히 누운 단면은 실제 넓이보다 복셀이 많이 걸리기 때문이다.
-대신 얇은 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">φ</span></span></span></span> 구간에서 성립하는 coarea 관계를 쓴다.</p>
-<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.2222em;vertical-align:-0.8622em;"></span><span class="mop op-symbol large-op" style="margin-right:0.4445em;position:relative;top:-0.0011em;">∫</span><span class="mopen">∣</span><span class="mord">∇</span><span class="mord mathnormal">φ</span><span class="mclose">∣</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2222em;vertical-align:-0.8622em;"></span><span class="mop op-symbol large-op" style="margin-right:0.4445em;position:relative;top:-0.0011em;">∫</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">A</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span></span>
-<p>구간 폭으로 나누면 그 구간에 든 단면의 넓이가 나온다. 식에 격자 방향이 들어가지 않으므로 단면이 어떻게
-누워 있든 같은 기준으로 재진다.</p>
-<p>한 등위면이 통로 하나만 지나는 것은 아니다. 같은 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 에 좌비강과 우비강이 함께 걸리고, 갑개가 가른
-비도들과 그 자리에 열린 부비동 입구도 같이 걸린다. 이 조각들의 넓이를 더하면 어느 통로의 단면적도 아닌 값이
-되므로, 조각마다 따로 재서 그 조각에 닿는 vertex 에만 준다.</p>
-<p>조각은 등위면 자신의 연결성으로 가른다. <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">φ</span></span></span></span> 구간으로 가르면 안 되는데, 구간에는 두께가 있어서 한
-단면이 그 안에서 끊기면 여러 조각으로 쪼개지기 때문이다. 그래서 같은 조각에 닿은 vertex 들은 같은 값을 받고,
-같은 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 라도 비중격 건너편은 다른 조각이라 다른 값을 받는다.</p>
-<p>나머지는 학습할 때 Dataset 이 처리한다.</p>
-<ol>
-<li>좌표 정규화</li>
-<li>기하 연산자 계산 — 라플라시안, vertex 질량, eigenpair, gradient 연산자 (<code>(verts, faces)</code> 해시 키로 디스크 캐시)</li>
-<li>HKS 입력 특징 계산 (디스크 캐시)</li>
-<li><code>physical_to_nondim</code> 으로 면 WSS 를 학습 공간으로 — 물리 유도 지수 둘과 해석 설정값에서 나온 크기 계수를 쓴다 (<a href="nondim.html#wss">nondim</a>)</li>
-<li>면적가중으로 vertex 에 투영 (꼬리는 자르지 않는다). 물리 단위 WSS 도 같은 방식으로 투영해 <code>target_physical</code> 로 함께 들고 간다</li>
-</ol></main>
+<main><h1 id="_1">전처리 — CFD 결과를 학습 데이터로 옮기기<a class="headerlink" href="#_1" title="이 절 링크">#</a></h1>
+<p class="lead">전처리는 CFD 가 계산한 위치·형상·물리값을 AI 가 읽을 수 있는 데이터로 맞추는 과정이다. 예측할 대상이 공간의 유속·압력인지, 벽면의 WSS 인지에 따라 데이터의 모양이 달라진다.</p>
+<div class="key-result"><p><strong>그림과 수치가 같은 위치를 가리키는 것이 핵심이다.</strong> 형상, fluid 영역, 정답 field 가 같은 좌표를 사용해야 학습 후 결과를 실제 형상 위에 다시 표시할 수 있다.</p></div>
+<h2 id="grid">grid 모델 — 위치가 정해진 단면으로 읽기<a class="headerlink" href="#grid" title="이 절 링크">#</a></h2>
+<p>grid 는 일정한 순서로 배치한 픽셀에 값을 담는다. 건물은 높이별 수평 단면, 실내는 지정한 높이의 격자, aicfd-grid-nasal-physical 은 통로를 가로지르는 potential 단면을 사용한다. RGB 모델은 CFD 그림의 색을, physical 모델은 물리 단위의 값을 학습한다.</p>
+<div class="tw"><table><thead><tr><th>대상</th><th>원본에서 읽는 정보</th><th>학습에 전달하는 형태</th></tr></thead><tbody><tr><td>건물 physical</td><td>Fluent 점군의 pressure·velocity·TKE</td><td>높이별 정규 격자와 건물 mask</td></tr><tr><td>실내 physical</td><td>Fluent fluid 셀 또는 원본 연결관계를 가진 tetrahedron 의 velocity·temperature</td><td>격자 중심의 물리값, fluid mask, 다섯 센서의 온도</td></tr><tr><td>비강 physical</td><td>Fluent 점군의 pressure·velocity 와 비강 형상</td><td>potential 단면에 대응하는 격자와 기하 정보</td></tr><tr><td>건물·비강 RGB</td><td>Fluent 가 렌더한 contour 이미지</td><td>이미지의 RGB 값과 해당 형상 정보</td></tr></tbody></table></div><figure class="wiki-figure diagram">
+<svg viewBox="0 0 900 345" role="img" aria-labelledby="sampling-title sampling-desc">
+<title id="sampling-title">원본 셀과 학습 격자가 같은 위치를 읽는 방법</title>
+<desc id="sampling-desc">왼쪽은 크기가 다른 CFD 셀, 오른쪽은 일정한 간격의 학습 격자다. 같은 고체 경계를 공유하며 파란 점이 fluid 안의 샘플 위치를 나타낸다.</desc>
+<defs><pattern id="grid-pattern" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="#b8c8d6" stroke-width="1"/></pattern></defs>
+<rect width="900" height="345" rx="12" fill="#f7fafc"/>
+<text x="45" y="38" fill="#17354b" font-size="20" font-weight="700">원본 CFD 셀</text><text x="505" y="38" fill="#17354b" font-size="20" font-weight="700">학습 격자의 샘플 위치</text>
+<g transform="translate(45 65)"><rect width="315" height="210" fill="#e5f2fa" stroke="#7896aa"/>
+<g fill="none" stroke="#9ab1c2" stroke-width="1.5"><path d="M0 55L70 35L115 85L180 45L240 55L315 25M0 115L65 135L115 85L170 145L250 120L315 145M0 175L65 135L110 210M70 35L80 0M180 45L185 0M240 55L250 120M170 145L170 210M250 120L265 210M65 135L70 35M180 45L170 145"/></g>
+<path d="M105 100H210V210H105Z" fill="#8e99a2" stroke="#596a77" stroke-width="2"/><text x="157" y="164" text-anchor="middle" fill="white" font-size="18">고체</text>
+<circle cx="80" cy="95" r="6" fill="#1469a3"/><circle cx="270" cy="165" r="6" fill="#1469a3"/>
+</g>
+<path d="M397 160H461L449 151M461 160L449 169" fill="none" stroke="#667d8d" stroke-width="3"/>
+<g transform="translate(505 65)"><rect width="315" height="210" fill="#e5f2fa" stroke="#7896aa"/><rect width="315" height="210" fill="url(#grid-pattern)"/>
+<path d="M105 100H210V210H105Z" fill="#8e99a2" stroke="#596a77" stroke-width="2"/>
+<g fill="#1469a3"><circle cx="17.5" cy="17.5" r="4"/><circle cx="17.5" cy="52.5" r="4"/><circle cx="17.5" cy="87.5" r="4"/><circle cx="17.5" cy="122.5" r="4"/><circle cx="17.5" cy="157.5" r="4"/><circle cx="17.5" cy="192.5" r="4"/><circle cx="52.5" cy="17.5" r="4"/><circle cx="52.5" cy="52.5" r="4"/><circle cx="52.5" cy="87.5" r="4"/><circle cx="52.5" cy="122.5" r="4"/><circle cx="52.5" cy="157.5" r="4"/><circle cx="52.5" cy="192.5" r="4"/><circle cx="87.5" cy="17.5" r="4"/><circle cx="87.5" cy="52.5" r="4"/><circle cx="87.5" cy="87.5" r="4"/><circle cx="87.5" cy="122.5" r="4"/><circle cx="87.5" cy="157.5" r="4"/><circle cx="87.5" cy="192.5" r="4"/><circle cx="122.5" cy="17.5" r="4"/><circle cx="122.5" cy="52.5" r="4"/><circle cx="122.5" cy="87.5" r="4"/><circle cx="157.5" cy="17.5" r="4"/><circle cx="157.5" cy="52.5" r="4"/><circle cx="157.5" cy="87.5" r="4"/><circle cx="192.5" cy="17.5" r="4"/><circle cx="192.5" cy="52.5" r="4"/><circle cx="192.5" cy="87.5" r="4"/><circle cx="227.5" cy="17.5" r="4"/><circle cx="227.5" cy="52.5" r="4"/><circle cx="227.5" cy="87.5" r="4"/><circle cx="227.5" cy="122.5" r="4"/><circle cx="227.5" cy="157.5" r="4"/><circle cx="227.5" cy="192.5" r="4"/><circle cx="262.5" cy="17.5" r="4"/><circle cx="262.5" cy="52.5" r="4"/><circle cx="262.5" cy="87.5" r="4"/><circle cx="262.5" cy="122.5" r="4"/><circle cx="262.5" cy="157.5" r="4"/><circle cx="262.5" cy="192.5" r="4"/><circle cx="297.5" cy="17.5" r="4"/><circle cx="297.5" cy="52.5" r="4"/><circle cx="297.5" cy="87.5" r="4"/><circle cx="297.5" cy="122.5" r="4"/><circle cx="297.5" cy="157.5" r="4"/><circle cx="297.5" cy="192.5" r="4"/></g>
+<text x="157" y="164" text-anchor="middle" fill="white" font-size="18">고체</text></g>
+<circle cx="56" cy="312" r="5" fill="#1469a3"/><text x="72" y="318" fill="#334e61" font-size="16">fluid 안의 위치에서 물리값을 읽는다</text>
+<rect x="505" y="302" width="14" height="14" fill="#8e99a2"/><text x="529" y="316" fill="#334e61" font-size="16">고체·해석 영역 밖은 mask 로 구분한다</text>
+</svg>
+<figcaption>실내 topology sampling 의 개념도. CFD 셀의 크기와 학습 격자의 간격은 달라도, 값과 fluid 판정은 같은 위치를 기준으로 한다.</figcaption></figure><h3 id="fluid-zone">fluid 영역 — 값이 유효한 위치 정하기<a class="headerlink" href="#fluid-zone" title="이 절 링크">#</a></h3>
+<p>fluid mask 는 공기가 있는 해석 영역을 표시한다. 배경에 저장된 0 과 실제로 유속이 0 인 지점을 구분해 주며, 학습과 평가에서 사용할 위치를 정한다.</p>
+<div class="tw"><table><thead><tr><th>대상</th><th>fluid 를 정하는 기준</th><th>경계에서 값의 의미</th></tr></thead><tbody><tr><td>건물</td><td>건물별 단면의 합집합을 고체로 표시하고 그 바깥을 fluid 로 사용</td><td>단면 raster 의 부분 커버리지가 mask 에 반영된다</td></tr><tr><td>실내</td><td>샘플 위치가 원본 CFD fluid 셀 안에 포함되는지 판정</td><td>fluid 는 255, 그 외는 0 인 point-membership mask</td></tr><tr><td>비강 physical</td><td>potential 단면을 격자로 옮기며 계산한 점유율</td><td>부분적으로 채워진 픽셀에는 점유율이 반영된다</td></tr></tbody></table></div><h4 id="fluid-criterion">평가 영역과 값의 해석<a class="headerlink" href="#fluid-criterion" title="이 절 링크">#</a></h4>
+<p>grid 평가에서는 mask 가 0 이 아닌 위치를 fluid 로 읽는다. 부분 커버리지를 가진 경계 픽셀도 포함되므로, 경계에서 보는 값에는 해당 저장 방식의 영향이 함께 들어간다. <a href="metrics.html">Metric</a> 에서는 이 영역과 sample 단위를 정한 뒤 오차를 계산한다.</p>
+<h4 id="antialiasing">부분 커버리지와 실내 셀 판정<a class="headerlink" href="#antialiasing" title="이 절 링크">#</a></h4>
+<p>건물 raster 와 비강의 투영 격자는 픽셀 일부만 fluid 인 경계를 표현할 수 있다. 실내 topology 데이터는 픽셀 중심이 셀 안에 있는지를 판정하므로 mask 가 0 또는 255 이다. 실내의 경계 밖 채움값은 물리 측정값으로 해석하지 않는다.</p>
+<h3 id="interpolation-guard">샘플링 — 각 위치의 물리값 읽기<a class="headerlink" href="#interpolation-guard" title="이 절 링크">#</a></h3>
+<p>건물·비강 physical 모델은 주변 CFD 점군으로부터 국소 RBF 보간값을 구한다. Fluent contour 의 범위를 적용하는 단계도 이 보간 과정 안에 있다. 실내는 원본 셀의 연결관계를 사용해, 해당 위치를 포함하는 fluid 셀에서 값을 읽는다.</p>
+<div class="tw"><table><thead><tr><th>원본 데이터</th><th>위치에서 값을 읽는 방식</th></tr></thead><tbody><tr><td>건물·비강 Fluent 점군</td><td>주변 150개 점을 사용하는 국소 RBF 보간</td></tr><tr><td>실내 native Fluent 셀</td><td>위치를 포함하는 fluid 셀의 값을 사용</td></tr><tr><td>실내 tetrahedron, 셀 값</td><td>위치를 포함하는 tetrahedron 의 셀 값을 사용</td></tr><tr><td>실내 tetrahedron, 절점 값</td><td>해당 tetrahedron 안에서 절점 값을 선형 보간</td></tr></tbody></table></div><h3 id="clip">clip — Fluent contour 의 범위 적용하기<a class="headerlink" href="#clip" title="이 절 링크">#</a></h3>
+<p>clip 은 보간한 물리값을 Fluent contour 에서 사용하는 범위로 제한한다. pressure 는 범위의 끝값으로 제한하고, velocity 는 벡터의 방향을 유지하면서 크기를 제한한다. 이 값이 fp32 정답으로 저장된다.</p>
+<h4 id="clip-building">건물 — 모든 case 에 같은 범위<a class="headerlink" href="#clip-building" title="이 절 링크">#</a></h4><div class="tw"><table><thead><tr><th>물리량</th><th>보간 단계의 범위</th><th>기준</th></tr></thead><tbody><tr><td>velocity magnitude</td><td>0–100 m/s</td><td>Fluent velocity contour</td></tr><tr><td>pressure</td><td>−1500–2700 Pa</td><td>Fluent pressure contour</td></tr><tr><td>TKE</td><td>0–1500 m²/s²</td><td>TKE 저장 범위</td></tr></tbody></table></div>
+<p>비강의 pressure 와 velocity 범위는 흡기·호기와 유량 조건별로 정해져 있다. 해당 case 의 범위가 데이터에 함께 저장되며, 그림을 그릴 때도 그 조건에 맞는 범위를 사용한다. <a href="#implementation">조건별 상수와 구현</a></p>
+<h4 id="clip-indoor">실내 — 원본 fluid 셀의 값 유지<a class="headerlink" href="#clip-indoor" title="이 절 링크">#</a></h4>
+<p>실내 topology sampler 는 원본 fluid 셀 안의 값을 읽고, 그 물리값의 전체 범위를 저장한다. 저장 과정에는 별도의 clip 이 들어가지 않는다. WSS mesh 도 원본 WSS 를 유지한다.</p>
+<h3 id="minmax">양자화 — 물리값을 작은 파일로 저장하기<a class="headerlink" href="#minmax" title="이 절 링크">#</a></h3>
+<p>uint16 양자화는 물리값을 65,536개의 정수 코드로 표현해 저장 공간을 줄인다. 값을 읽을 때는 저장된 범위를 사용해 다시 물리 단위로 바꾼다. <strong>clip 범위와 양자화 범위는 역할이 다르다.</strong> 전자는 정답의 물리값을 제한하고, 후자는 그 값을 저장할 간격을 정한다.</p>
+<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.9463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">65535</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathrm mtight">decoded</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mord">Δ</span></span></span></span></span>
+<p>여기서 q 는 저장된 정수 코드이고, Δ 는 코드 한 단계가 나타내는 물리값 차이다. 같은 정수라도 저장 범위가 다르면 다른 물리값을 나타낸다.</p>
+<div class="tw"><table><thead><tr><th>대상</th><th>양자화 범위</th><th>읽을 때 함께 쓰는 정보</th></tr></thead><tbody><tr><td>건물 physical</td><td>velocity 성분별 −150–150 m/s, pressure −12500–3500 Pa, TKE 0–1500 m²/s²</td><td>학습 설정의 필드별 범위</td></tr><tr><td>실내 physical</td><td>각 case·field 의 유한한 최솟값과 최댓값. 배경 채움값도 포함</td><td>H5 에 기록된 범위·간격·최대 round-trip 오차</td></tr><tr><td>비강 physical</td><td>velocity 성분은 해당 조건의 최대 크기 ±값. pressure 는 해당 clip 범위와 배경값 0 을 포함</td><td>H5 에 기록된 필드별 범위</td></tr></tbody></table></div>
+<p>실내는 fp32 원본을 함께 보존해 양자화 후 물리값을 비교할 수 있다. 값의 단위를 바꾸어 학습하는 <a href="nondim.html">nondimensionalization</a> 은 저장 형식과 별도의 변환이다.</p>
+<h3 id="building-physical-h5">건물 — 학습에 사용할 높이<a class="headerlink" href="#building-physical-h5" title="이 절 링크">#</a></h3>
+<p>건물의 물리값은 mask 와 같은 픽셀 중심에서 읽는다. 전체 높이를 가진 fp32 원본과 uint16 저장본을 만들고, 학습에는 필요한 높이까지 남긴 단면 묶음을 사용한다.</p>
+<p>케이스별 Fluent journal 에서 pressure 와 velocity 그림을 모두 지정한 최고 높이까지 원래 격자를 유지한다. 그보다 위에 건물이 있으면 마지막 건물 단면까지 포함한다. <a href="runbook.html#building-regen">데이터 준비 절차</a></p>
+<details><summary>저장 위치와 높이 정보</summary><div class="details-body">
+<div class="tw"><table><thead><tr><th>저장 위치</th><th>내용</th></tr></thead><tbody><tr><td><code>h5/fp32/gt</code></td><td>전체 높이의 물리값 원본</td></tr><tr><td><code>h5/uint16/gt</code></td><td>같은 높이의 양자화 저장본</td></tr><tr><td><code>h5/uint16/gt_z_fluent</code></td><td>학습 높이로 줄인 단면 묶음</td></tr><tr><td><code>data/h5/uint16/gt_z_fluent</code></td><td>기본 학습이 읽는 로컬 경로</td></tr></tbody></table></div>
+<p>H5 에는 journal 에서 정한 높이와 실제로 남긴 단면 높이(mm)가 기록된다. 1,392케이스의 저장본 구성과 재생성 순서는 운영 절차에서 확인할 수 있다.</p></div></details>
+<h2 id="nasal-physical-h5">비강 physical — 통로를 가로지르는 단면<a class="headerlink" href="#nasal-physical-h5" title="이 절 링크">#</a></h2>
+<p>비강은 휘고 갈라지는 통로다. 한 방향의 평면만 반복해서 자르면 위치에 따라 통로를 비스듬하게 읽게 된다. 비강 안에서 구한 harmonic potential 의 등위면을 사용하면, 입구부터 출구까지 같은 기준으로 단면을 배치할 수 있다.</p>
+<p>단면을 격자로 옮길 때는 nasal RGB 와 같은 정면 방향을 사용한다. 행은 위에서 아래로, 열은 환자의 오른쪽에서 왼쪽으로 진행한다. 점유율·기하·pressure·velocity 가 모두 같은 픽셀 위치를 가리킨다.</p>
+<p>pressure·velocity 는 uint16, 점유율과 기하 정보는 float32 로 저장한다. 학습은 로컬 데이터의 단면 묶음을 읽고, 예측값은 함께 저장한 위치 정보로 다시 형상에 대응시킨다. <a href="#section-area">potential 단면의 계산</a> · <a href="history.html#nasal-physical-projection">투영 방식과 checkpoint 이력</a></p>
+<h2 id="mesh">mesh 모델 — 벽면의 WSS 를 읽기<a class="headerlink" href="#mesh" title="이 절 링크">#</a></h2>
+<p>aicfd-mesh-nasal-physical 은 비강 벽의 삼각형 표면에서 <strong>WSS magnitude(N/m²)</strong> 를 예측한다. 전처리는 원본의 삼각형, 면 중심 WSS, 면적을 보관하고, cavity 부피와 통로 단면적을 추가한다. grid 처럼 표면을 이미지 픽셀로 바꾸지 않는다.</p>
+<p>좌표가 같은 vertex 는 하나로 합쳐 벽면의 연결관계를 정리한다. 삼각형에 저장된 WSS 와 면적은 유지되며, 표면을 따라 계산하는 Laplacian 은 패치 이음매를 넘어 연결된다. cavity 부피는 벽면의 열린 입구·출구를 cap 으로 닫은 뒤 divergence theorem 으로 계산한다.</p>
+<h3 id="section-area">단면적 — 각 벽점이 속한 통로의 크기<a class="headerlink" href="#section-area" title="이 절 링크">#</a></h3>
+<p>통로의 평균 유속은 유량을 단면적으로 나눈 값과 연결된다. 벽면의 한 점만으로는 반대편 벽까지의 통로 크기를 알기 어렵기 때문에, 전처리가 해당 통로의 단면적을 계산해 vertex 마다 전달한다.</p>
+<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0585em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord">∇</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord mathnormal">ϕ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span></span>
+<p>콧구멍에서 potential φ 를 0, 인두에서 1 로 두고 벽을 통과하는 변화율을 0 으로 둔다. 같은 φ 를 가진 점을 연결한 면이 단면이다. 이 면은 potential 의 진행 방향에 수직이며, 실제 CFD 속도장과는 별도로 형상에서 계산하는 기하 기준이다.</p>
+<div class="tw"><table><thead><tr><th>계산할 정보</th><th>얻는 방법</th><th>사용 위치</th></tr></thead><tbody><tr><td>단면의 모양과 넓이</td><td>같은 potential 의 삼각형들을 추출하고 면적을 합산</td><td>grid 단면의 기하와 면적</td></tr><tr><td>분리된 통로별 넓이</td><td>edge 를 공유하는 연결 조각별로 면적 계산</td><td>좌우 비강과 나뉜 비도를 구분</td></tr><tr><td>벽점에 전달할 넓이</td><td>공기 안에서 해당 단면 조각을 배정하고 가장 가까운 공기 voxel 의 값을 읽기</td><td>mesh conditioning 에 cm² 단위로 입력</td></tr></tbody></table></div>
+<details><summary>단면 계산의 해상도와 벽면 연결</summary><div class="details-body">
+<p>potential 은 0.4 mm 격자의 공기 영역에서 계산한다. 공기가 닿는 격자 cell 에 face centre 와 cell centre 를 추가해 24개 tetrahedron 으로 나누고, signed distance 로 벽 경계를 자른다. 단면 삼각형과 넓이는 이 같은 기하에서 나온다.</p>
+<p>mesh conditioning 은 φ=0부터 1까지 400개 구간으로 단면을 샘플링한다. 단면을 가로지르는 격자 edge 에서 시작해 공기 안의 6이웃 최단경로로 각 공기 voxel 에 연결 조각을 배정한다. φ=0과 φ=1에서는 실제 cap 삼각형의 넓이를 사용한다. H5 저장 단위는 m² 이고, 모델에 전달할 때 cm²로 바꾼다.</p>
+<p>CGNS 표면에서 중복된 vertex 는 case 당 약 1.7% 였다. 이를 합친 측정에서는 각 case 가 하나의 연결된 표면이 되고, 콧구멍과 인두의 경계 loop 3–4개가 남았다. 면 데이터는 유지되므로 WSS 와 원본 면적은 같다.</p>
+<p>한 방향으로 자른 평면의 면적은 통로에 비스듬할수록 커진다. 곧은 통로를 θ 만큼 기울여 자르는 기하에서는 다음 관계를 갖는다.</p>
+<span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">A</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span>
+<p>기존 형상 측정에서 콧구멍과 하인두의 평균 유속 방향 차이는 157°였다. potential 단면은 이런 방향 변화를 하나의 고정 평면으로 표현할 필요를 줄여 준다.</p>
+</div></details>
+<p>학습 시에는 좌표를 정규화하고, 표면의 기하 연산자와 HKS 특징을 계산한다. 면 WSS 를 <a href="nondim.html#wss">물리식에 따른 학습 공간</a> 으로 변환한 뒤 면적가중으로 vertex 에 전달한다. 물리 단위의 WSS 도 같은 위치에 유지해 평가에 사용한다.</p>
+<h2 id="implementation">구현과 연결된 설명<a class="headerlink" href="#implementation" title="이 절 링크">#</a></h2>
+<p>아래 링크는 각 동작을 확인할 수 있는 소스의 특정 버전이다. 실행 순서는 <a href="runbook.html">운영 절차</a> 에서 확인할 수 있다.</p>
+<div class="tw"><table><thead><tr><th>설명</th><th>저장소 · 파일 · 함수</th></tr></thead><tbody><tr><td>건물 RBF 보간과 Fluent 범위</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L43-L46">건물 범위 상수</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L98-L149">vector_interpolation</a></td></tr><tr><td>건물 mask 와 픽셀 중심</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/section_utils.py#L23-L110">make_polygon_list / polygon_plot</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L152-L178">griddata</a></td></tr><tr><td>실내 원본 셀 sampling 과 mask</td><td><a href="https://github.com/englink-dev/aicfd-grid-indoor-physical/blob/ac99c3fc89e2b7c14bb935856762e8722dac478a/scripts/preprocess/preprocess.py#L73-L164">prepare — 원본 선택·sample·point-membership</a></td></tr><tr><td>실내 uint16 변환과 오차 기록</td><td><a href="https://github.com/englink-dev/aicfd-grid-indoor-physical/blob/ac99c3fc89e2b7c14bb935856762e8722dac478a/scripts/preprocess/compressor.py#L29-L50">write_physical_field</a></td></tr><tr><td>건물 uint16 저장 범위</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/compressor.py#L16-L49">필드별 범위 / run_one</a></td></tr><tr><td>비강 조건별 clip 범위</td><td><a href="https://github.com/englink-dev/aicfd-grid-nasal-physical/blob/7354ff97e9c497630d452c292a312a5d07959acf/scripts/preprocess/pp_utils.py#L45-L57">조건별 범위</a> · <a href="https://github.com/englink-dev/aicfd-grid-nasal-physical/blob/7354ff97e9c497630d452c292a312a5d07959acf/scripts/preprocess/pp_utils.py#L105-L151">vector_interpolation</a></td></tr><tr><td>비강 단면의 투영 방향과 float32 기하</td><td>aicfd-grid-nasal-physical · src/utils/surface_grid.py<br><a href="https://github.com/englink-dev/aicfd-grid-nasal-physical/blob/7354ff97e9c497630d452c292a312a5d07959acf/src/utils/surface_grid.py#L23-L46">atlas_uv — 행·열 방향</a> · <a href="https://github.com/englink-dev/aicfd-grid-nasal-physical/blob/7354ff97e9c497630d452c292a312a5d07959acf/src/utils/surface_grid.py#L200-L226">potential_grid — 점유율·기하 배열과 투영 정보</a></td></tr><tr><td>비강 단면 값과 저장 범위</td><td><a href="https://github.com/englink-dev/aicfd-grid-nasal-physical/blob/7354ff97e9c497630d452c292a312a5d07959acf/scripts/preprocess/preprocess.py#L87-L134">prep / finish</a> · <a href="https://github.com/englink-dev/aicfd-grid-nasal-physical/blob/7354ff97e9c497630d452c292a312a5d07959acf/scripts/preprocess/compressor.py#L34-L59">run_one</a></td></tr><tr><td>mesh 연결·부피·단면적</td><td><a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/4938037be589492b16e94eaa07f6ad5905bc20e9/scripts/preprocess/preprocess.py#L166-L230">weld_vertices / cross_section_area / enclosed_volume</a></td></tr><tr><td>공통 potential 단면</td><td><a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/4938037be589492b16e94eaa07f6ad5905bc20e9/src/utils/sections.py#L49-L110">connected_sections</a> · <a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/4938037be589492b16e94eaa07f6ad5905bc20e9/src/utils/sections.py#L304-L341">PotentialSections.areas / sample</a></td></tr><tr><td>WSS 학습 입력과 단위</td><td><a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/4938037be589492b16e94eaa07f6ad5905bc20e9/src/utils/dataset.py#L29-L48">physical_to_nondim</a></td></tr></tbody></table></div></main>
 </div>
 <div class="controls">
   <button id="themebtn" title="라이트/다크">&#9681;</button>
@@ -395,6 +207,8 @@ nasal RGB 의 정면 방향에 맞춰 평면에 투영한다. 행은 위에서 �
 </div>
 <script>
 (function(){
+ function revealHash(){var id=decodeURIComponent(location.hash.slice(1)),el=document.getElementById(id);if(!el)return;for(var p=el;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;}}
+ revealHash();addEventListener('hashchange',revealHash);
  var links=[].slice.call(document.querySelectorAll('#toc a'));
  var heads=links.map(function(a){return document.getElementById(a.dataset.target)}).filter(Boolean);
  var sidebar=document.getElementById('sidebar'),tick=false;
@@ -424,3 +238,4 @@ nasal RGB 의 정면 방향에 맞춰 평면에 투영한다. 행은 위에서 �
 </script>
 </body>
 </html>
+

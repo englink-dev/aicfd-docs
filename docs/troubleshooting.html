@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>장비·런타임 이슈</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.4/dist/katex.min.css">
+<title>장비·실행 문제</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
 <style>
 :root {
   --bg:#fbfbf9; --fg:#1c1b19; --muted:#6b6862; --line:#e2ded6; --card:#fff;
@@ -95,6 +95,7 @@ body.collapsed main{padding-left:3.2rem}
   h1{font-size:1.55rem}h2{font-size:1.2rem}
 }
 </style>
+<link rel="stylesheet" href="assets/wiki.css">
 </head>
 <body>
 <div id="progress"></div>
@@ -112,19 +113,37 @@ body.collapsed main{padding-left:3.2rem}
 <a class="cur" href="#">장비 이슈</a>
 <a class="" href="validation.html">실측</a>
 <a class="" href="history.html">이력</a></div>
-  <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">장비·런타임 이슈</a>
-<a class="toc-l2" href="#bad-conv" data-target="bad-conv">conv2d 결과가 틀린 워크스테이션</a>
-<a class="toc-l2" href="#reg3d-crash" data-target="reg3d-crash">3D 회귀의 illegal memory access</a>
-<a class="toc-l2" href="#h5-segfault" data-target="h5-segfault">h5 읽기 중 네이티브 segfault</a></div>
+  <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">장비·실행 문제</a>
+<a class="toc-l2" href="#bad-conv" data-target="bad-conv">같은 계산을 반복할 때 결과가 달라지는 장비</a>
+<a class="toc-l2" href="#reg3d-crash" data-target="reg3d-crash">3D 회귀 — 컴파일 실행 중 메모리 접근 오류</a>
+<a class="toc-l2" href="#h5-segfault" data-target="h5-segfault">H5 파일을 읽는 중 프로세스가 종료되는 경우</a>
+<a class="toc-l2" href="#implementation" data-target="implementation">검출과 재개 처리의 구현 위치</a></div>
 </nav>
-<main><h1 id="_1">장비·런타임 이슈<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
-<p>특정 장비나 런타임에서만 나타나는 문제. 학습 결과의 신뢰도에 직접 영향을 준다.</p>
-<h2 id="bad-conv">conv2d 결과가 틀린 워크스테이션<a class="headerlink" href="#bad-conv" title="Permanent link">#</a></h2>
-<p><strong>증상</strong>: 크래시 없이 값만 틀린다. 같은 conv2d 를 반복해 결과를 비교하면 출력 동적 범위의 30~80% 에 해당하는
-차이가 산발적으로 나온다. 같은 dtype, 같은 커널이므로 반올림으로 설명되지 않는다.
-CPU 기준 계산과 cuDNN 을 끈 GPU 경로는 <em>정상</em> 실행 결과와 일치한다.
-같은 카드로 전처리 fp32 를 만들면 RBF 단계에서 산발적인 illegal access 나 NaN 이 나온다.</p>
-<p><strong>범위</strong>: 특정 장비 하나. 그 장비에서 실행한 <strong>모든 모델</strong>에 해당한다.</p>
+<main>
+<h1 id="_1">장비·실행 문제<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
+<p class="lead">같은 모델도 실행 장비나 데이터 읽기 과정의 문제로 다른 값을 내거나 중단될 수 있다. 결과값이 반복할 때 달라지는 문제, 계산 도중 중단되는 문제, 파일을 읽다가 프로세스가 종료되는 문제를 구분해 확인한다.</p>
+<div class="tw"><table>
+<thead><tr><th>보이는 증상</th><th>영향</th><th>확인할 항목</th></tr></thead>
+<tbody>
+<tr><td>오류 메시지 없이 값이 달라짐</td><td>학습과 예측 결과의 신뢰성</td><td><a href="#bad-conv">같은 계산의 반복 재현성</a></td></tr>
+<tr><td>3D 회귀 학습 중 메모리 접근 오류</td><td>진행 중인 학습의 중단</td><td><a href="#reg3d-crash">컴파일 실행 경로</a></td></tr>
+<tr><td>H5 를 읽다가 프로세스 종료</td><td>입력 데이터를 읽는 단계의 중단</td><td><a href="#h5-segfault">압축 파일 읽기</a></td></tr>
+</tbody></table></div>
+<h2 id="bad-conv">같은 계산을 반복할 때 결과가 달라지는 장비<a class="headerlink" href="#bad-conv" title="Permanent link">#</a></h2>
+<p><strong>증상.</strong> 같은 입력과 같은 계산을 반복해도 결과가 달라진다. 학습 과정의 conv2d 에서 오류 메시지 없이 발생하며, 확인된 차이는 출력 값 범위의 30–80%였다.</p>
+<p><strong>확인 범위.</strong> 진단 대상 중 DESKTOP-AL7E6K8 의 Quadro RTX 6000에서 확인됐다. 같은 GPU 종류를 쓰는 CFD4 와 다른 GPU 를 쓰는 CFD3 의 비교 결과는 아래에 있다.</p>
+<p><strong>확인 방법.</strong> 검출기는 같은 입력과 커널을 준비한 뒤 워밍업을 하고, 같은 계산을 반복해 기준 출력과 비교한다. 확인한 정상 장비에서 차이가 0이었으므로 이 검출기는 비트 단위로 동일한 결과가 나오는지를 본다.</p>
+<figure class="wiki-figure">
+<div class="diagram"><ol class="flow-steps">
+<li class="flow-step"><strong>같은 입력·커널</strong><span>비교 조건을 고정</span></li>
+<li class="flow-step"><strong>워밍업 후 기준 출력</strong><span>초기 실행 차이를 제외</span></li>
+<li class="flow-step"><strong>같은 계산 반복</strong><span>기준 출력과 최대 차이 비교</span></li>
+<li class="flow-step"><strong>장비 판정 기록</strong><span>장비·버전·차이를 함께 저장</span></li>
+</ol></div>
+<figcaption class="caption">장비 검출기의 비교 방식. 모델 예측과 CFD 정답의 오차를 재는 평가와는 비교 대상이 다르다.</figcaption>
+</figure>
+<p><strong>대응.</strong> 해당 카드에서는 클럭을 낮춘 뒤 conv2d 불일치와 전처리 중의 메모리 접근 오류·NaN 이 관측되지 않았다. cuDNN 을 끈 상태에서도 같은 conv 결과를 비트 단위로 재현하지 못했으므로, cuDNN 비활성화만으로 해결되지는 않았다.</p>
+<details class="evidence"><summary>장비별 결과와 비교 조건</summary>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -155,21 +174,16 @@ CPU 기준 계산과 cuDNN 을 끈 GPU 경로는 <em>정상</em> 실행 결과�
 </tr>
 </tbody>
 </table></div>
-<p>동일한 torch·cuDNN 조합에서 다른 장비는 정상이고, cuDNN 버전·드라이버·WSL2 는 각각 A/B 로 배제됐다.
-원인은 이 카드의 불량이다. 같은 세대인 CFD4 는 정상이므로 GPU 세대와도 무관하다.</p>
-<p><strong>발현 조건</strong>: 큰 텐서와 적은 채널 수의 conv2d 에서 호출의 1% 미만. conv1d·conv3d·행렬곱·풀링은 훨씬 많은
-표본에서도 깨끗했고 일반 스트레스 도구와 메모리 검사도 통과한다. 그래서 오래 눈에 띄지 않았다.
-<code>reg-256-base</code> 와 3D 회귀가 정확히 그 조건에 들어간다.</p>
-<p><strong>대응</strong>: 불량 카드는 클럭을 낮춘다. server 는 클럭을 낮춘 뒤 conv2d 불일치와 전처리의 illegal access·NaN 이 모두 나오지 않는다.
-<code>scripts/etc/check_cudnn.py</code> 가 검출기다. 새 장비에서 결과를 신뢰하기 전에 실행한다.
-cuDNN 을 끄는 것은 해결책이 아니다 — 끈 상태에서도 같은 conv 를 비트 단위로 재현하지 못한다.
-정상 장비는 이 conv 를 <strong>정확히</strong> 재현하므로 검출기는 크기 임계값이 아니라 0 이 아닌 차이 자체를 실패로 본다.</p>
-<h2 id="reg3d-crash">3D 회귀의 illegal memory access<a class="headerlink" href="#reg3d-crash" title="Permanent link">#</a></h2>
-<p><strong>증상</strong>: 학습이 임의의 스텝에서 <code>CUDA error: an illegal memory access was encountered</code> 로 중단된다.
-파이썬 프레임은 다음 동기화 지점이 어디냐에 따라 달라진다. <code>CUDA_LAUNCH_BLOCKING=1</code> 로 보면
-<code>Depth3x3Conv</code> 가 내려가는 융합 scatter/gather 커널에서 발생하며 순전파와 역전파 모두에서 나타난다.
-2D 회귀에서는 관측되지 않았다.</p>
-<p><strong>필요조건은 <code>torch.compile</code> 하나다.</strong></p>
+<p>같은 torch·cuDNN 조합에서 다른 장비는 정상으로 관측됐고, cuDNN 버전·드라이버·WSL2 를 바꾼 비교에서도 이 카드의 문제가 남았다. 이 기록은 GPU 세대 전체의 문제로 해석하지 않는다.</p>
+<p>큰 텐서와 적은 채널 수의 conv2d 에서 호출의 1% 미만으로 나타났다. conv1d·conv3d·행렬곱·풀링의 더 많은 표본과 일반 스트레스 도구·메모리 검사에서는 문제가 관측되지 않았다. 확인한 회귀 설정과 3D 회귀에는 이 conv2d 조건이 포함된다. 같은 카드로 전처리 fp32 를 만들 때에는 RBF 계산에서 메모리 접근 오류나 NaN 도 관측됐다.</p>
+<p>원 기록에는 “CPU 기준 계산과 cuDNN 을 끈 GPU 경로는 정상 실행 결과와 일치한다”는 관찰이 함께 있다. 이 문장의 허용 오차와 반복 조건은 기록되어 있지 않다. 따라서 이 관찰을 반복 재현성 검사의 통과로 합치지 않고, 위 표와 검출기의 판정 기준을 구분한다.</p>
+<p class="caption">보관된 진단 기록: <a href="https://github.com/englink-dev/aicfd/blob/40d8a60b196482f2ae85730c3304425e74999e20/docs/wiki/troubleshooting.html#L123-L166">장비 비교·관찰 조건</a>. 검출 코드의 위치는 <a href="#implementation">아래 구현 표</a>에 있다.</p>
+</details>
+<h2 id="reg3d-crash">3D 회귀 — 컴파일 실행 중 메모리 접근 오류<a class="headerlink" href="#reg3d-crash" title="Permanent link">#</a></h2>
+<p><strong>증상.</strong> 3D 회귀 학습이 임의의 단계에서 GPU 메모리 접근 오류로 중단된다. 확인한 비교에서는 GPU 실행용 코드로 컴파일한 경로에서 발생했고, 컴파일을 끈 실행은 15,000스텝 동안 중단되지 않았다.</p>
+<p><strong>원인 범위.</strong> 입력 데이터·일부 학습 설정·장비 계산 오류를 바꿔 확인한 결과, 조사 범위는 컴파일러가 생성한 코드와 그 실행 경로로 좁혀졌다. 2D 회귀에서는 관측되지 않았고, 앞의 장비 문제와도 구분된다.</p>
+<p><strong>대응.</strong> checkpoint 에서 재개하면 중단된 epoch 을 다시 수행할 수 있다. 재개는 중단된 학습을 이어가는 조치이며, 크래시가 없던 단계의 gradient 정확성까지 확인한 결과는 아니다. 장시간 학습 결과를 평가할 때에는 이 검증 범위를 함께 본다.</p>
+<details class="evidence"><summary>컴파일 조건별 실행 횟수와 원인 조사</summary>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -196,23 +210,35 @@ cuDNN 을 끄는 것은 해결책이 아니다 — 끈 상태에서도 같은 co
 </tr>
 </tbody>
 </table></div>
-<p>버전 고정은 해결책이 아니다(세 버전 모두 실패). 특정 커널을 컴파일에서 빼도 여전히 실패한다.
-개별 성공 실행은 근거가 되지 않는다 — 같은 조건에서 3,000 스텝을 넘긴 뒤 67 스텝에서 죽은 적이 있다.
-"고쳐졌다"는 판단에는 최소 15,000 스텝 이상이 필요하다.</p>
-<p><strong>배제된 원인</strong> (각각 A/B 로 확인):
-데이터 경로(합성 텐서로도 발생), 8비트 옵티마이저, inductor 옵션 몇 가지, torch 버전,
-인덱스 범위(디버그 빌드에서 경계 검사가 발동하지 않음), 다른 곳의 메모리 침범(카나리 버퍼 무손상),
-할당자 동작(실행 중 반환·재시도·OOM 없음), GPU 연산 자체(동일 온도·전력에서 대규모 비교 검사 통과).
-<a href="#bad-conv">conv2d 문제</a> 와도 무관하다 — 그쪽이 정상인 장비에서도 이 크래시는 그대로 난다.</p>
-<p>따라서 원인은 유효한 입력에 대해 컴파일러가 생성한 코드나 그 실행 경로 안에 있다.</p>
-<p><strong>대응</strong>: 크래시가 결정론적이지 않고 epoch 단위 checkpoint 로 재개되므로 재시작 루프로 진행할 수 있다.
-비용은 진행 중이던 epoch 이다. 다만 크래시하지 않은 스텝에서의 조용한 기울기 손상은 배제되지 않았으므로,
-원인이 밝혀지기 전까지 장시간 3D 회귀 학습 결과는 의심하고 본다.</p>
-<h2 id="h5-segfault">h5 읽기 중 네이티브 segfault<a class="headerlink" href="#h5-segfault" title="Permanent link">#</a></h2>
-<p><strong>증상</strong>: 학습 중 h5 읽기에서 압축 라이브러리(blosc2/hdf5)가 간헐적으로 프로세스를 죽인다.
-파이썬 예외가 아니라 네이티브 크래시라 재시도 로직이 잡지 못한다.</p>
-<p><strong>성격</strong>: 환경 문제이며 모델 로직과 무관하다.</p>
-<p><strong>대응</strong>: fold 단위 재개로 복구한다. Dataset 에 <code>OSError</code> 재시도가 있지만 네이티브 크래시는 우회하지 못한다.</p></main>
+<p>확인한 세 torch 버전 모두에서 중단이 발생했고, 문제가 관측된 커널만 컴파일에서 제외한 경우에도 중단됐다. 같은 조건에서 3,000스텝 이상 진행한 실행과 67스텝에서 중단된 실행이 있었다. 이 진단은 짧은 성공 실행 하나로 해결 여부를 판단하지 않고, 15,000스텝 이상을 재검증 기준으로 삼는다.</p>
+<p>동기화 시점을 고정해 보면 Depth3x3Conv 의 융합 scatter/gather 커널에서 순전파와 역전파 모두 문제가 나타났다. 일반 실행에서 보이는 파이썬 프레임은 오류를 확인한 동기화 시점에 따라 달라진다.</p>
+<div class="tw"><table>
+<thead><tr><th>조사한 원인</th><th>기록된 확인 결과</th></tr></thead>
+<tbody>
+<tr><td>실제 입력 데이터</td><td>합성 텐서에서도 발생</td></tr>
+<tr><td>8비트 optimizer·일부 inductor 옵션·torch 버전</td><td>각각 바꾼 비교에서 원인으로 확인되지 않음</td></tr>
+<tr><td>인덱스 범위</td><td>디버그 빌드의 경계 검사가 발동하지 않음</td></tr>
+<tr><td>다른 곳의 메모리 침범</td><td>검사용 canary buffer 손상 없음</td></tr>
+<tr><td>메모리 할당자</td><td>실행 중 반환·재시도·OOM 없음</td></tr>
+<tr><td>GPU 연산 자체</td><td>같은 온도·전력에서 대규모 비교 검사 통과. conv2d 재현성이 정상인 장비에서도 해당 중단은 발생</td></tr>
+</tbody></table></div>
+<p class="caption">보관된 진단 기록: <a href="https://github.com/englink-dev/aicfd/blob/40d8a60b196482f2ae85730c3304425e74999e20/docs/wiki/troubleshooting.html#L167-L210">실행 조건·스텝·제외한 원인</a>. 각 결과는 위 표의 실행 조건에서 관찰한 값이다.</p>
+</details>
+<h2 id="h5-segfault">H5 파일을 읽는 중 프로세스가 종료되는 경우<a class="headerlink" href="#h5-segfault" title="Permanent link">#</a></h2>
+<p><strong>증상.</strong> 학습 입력 H5 를 읽는 중 압축 라이브러리 계층에서 프로세스가 간헐적으로 종료된다. 모델의 예측값을 계산하기 전에 파일 읽기에서 발생하는 장애다.</p>
+<p><strong>대응 범위.</strong> 저장된 fold 의 상태에서 재개할 수 있다. 파이썬이 읽기 오류를 전달한 경우에는 Dataset 의 재시도 처리가 동작한다. 압축 라이브러리의 native crash 로 프로세스 자체가 종료된 경우에는 그 재시도 코드까지 돌아오지 못하므로 프로세스를 다시 시작해야 한다.</p>
+<h2 id="implementation">검출과 재개 처리의 구현 위치<a class="headerlink" href="#implementation" title="Permanent link">#</a></h2>
+<p>공통 동작을 확인할 수 있는 <code>aicfd-grid-building-physical</code> 의 코드 위치다. 장비별 실측값은 위의 진단 기록과 구분한다.</p>
+<div class="tw implementation"><table>
+<thead><tr><th>설명한 동작</th><th>파일·함수</th><th>코드 범위</th></tr></thead>
+<tbody>
+<tr><td>같은 conv2d 의 워밍업·반복·비교</td><td>check_cudnn.py — run_round</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/etc/check_cudnn.py#L30-L56">조건과 비교</a></td></tr>
+<tr><td>새 프로세스 반복과 장비 판정 저장</td><td>check_cudnn.py — main</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/etc/check_cudnn.py#L59-L95">판정·결과 저장</a></td></tr>
+<tr><td>단면·3D 입력의 H5 읽기 재시도</td><td>dataset.py — read_case_sample, read_case_window, read_case_all</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/src/utils/dataset.py#L50-L69">단면</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/src/utils/dataset.py#L392-L420">깊이 윈도우</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/src/utils/dataset.py#L464-L484">case 전체</a></td></tr>
+<tr><td>저장된 checkpoint 에서 상태 읽기</td><td>train.py — Trainer._prepare_checkpoint</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/train.py#L155-L210">재개 상태</a></td></tr>
+</tbody></table></div>
+
+</main>
 </div>
 <div class="controls">
   <button id="themebtn" title="라이트/다크">&#9681;</button>
@@ -220,6 +246,8 @@ cuDNN 을 끄는 것은 해결책이 아니다 — 끈 상태에서도 같은 co
 </div>
 <script>
 (function(){
+ function revealHash(){var id=decodeURIComponent(location.hash.slice(1)),el=document.getElementById(id);if(!el)return;for(var p=el;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;}}
+ revealHash();addEventListener('hashchange',revealHash);
  var links=[].slice.call(document.querySelectorAll('#toc a'));
  var heads=links.map(function(a){return document.getElementById(a.dataset.target)}).filter(Boolean);
  var sidebar=document.getElementById('sidebar'),tick=false;
@@ -249,3 +277,4 @@ cuDNN 을 끄는 것은 해결책이 아니다 — 끈 상태에서도 같은 co
 </script>
 </body>
 </html>
+

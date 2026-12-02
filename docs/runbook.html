@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>운영 절차</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.18.4/dist/katex.min.css">
+<title>데이터 준비와 재평가</title>
+<link rel="stylesheet" href="assets/katex/katex.min.css">
 <style>
 :root {
   --bg:#fbfbf9; --fg:#1c1b19; --muted:#6b6862; --line:#e2ded6; --card:#fff;
@@ -95,6 +95,7 @@ body.collapsed main{padding-left:3.2rem}
   h1{font-size:1.55rem}h2{font-size:1.2rem}
 }
 </style>
+<link rel="stylesheet" href="assets/wiki.css">
 </head>
 <body>
 <div id="progress"></div>
@@ -112,109 +113,106 @@ body.collapsed main{padding-left:3.2rem}
 <a class="" href="troubleshooting.html">장비 이슈</a>
 <a class="" href="validation.html">실측</a>
 <a class="" href="history.html">이력</a></div>
-  <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">운영 절차</a>
-<a class="toc-l2" href="#common" data-target="common">공통 주의</a>
-<a class="toc-l2" href="#building-regen" data-target="building-regen">aicfd-grid-building-physical 데이터 재생성</a>
-<a class="toc-l3" href="#1-fp32" data-target="1-fp32">1. fp32 재생성</a>
-<a class="toc-l3" href="#2-o1" data-target="2-o1">2. O(1) 분포 측정</a>
-<a class="toc-l3" href="#3-clip" data-target="3-clip">3. clip 임계값 결정</a>
-<a class="toc-l3" href="#4" data-target="4">4. 양자화 범위 재산정</a>
-<a class="toc-l3" href="#5-uint16" data-target="5-uint16">5. uint16 압축과 학습 높이 선택</a>
-<a class="toc-l2" href="#retest" data-target="retest">재평가</a>
-<a class="toc-l2" href="#diagnosis" data-target="diagnosis">결과 진단</a></div>
+  <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">데이터 준비와 재평가</a>
+<a class="toc-l2" href="#common" data-target="common">기존 결과와 새 결과의 구분</a>
+<a class="toc-l2" href="#building-regen" data-target="building-regen">aicfd-grid-building-physical — 학습 데이터 준비</a>
+<a class="toc-l3" href="#1-fp32" data-target="1-fp32">CFD에서 전체 높이 데이터 만들기</a>
+<a class="toc-l3" href="#5-uint16" data-target="5-uint16">전체 높이 원본에서 학습용 데이터 만들기</a>
+<a class="toc-l3" href="#3-clip" data-target="3-clip">물리값을 제한하는 범위와 저장하는 범위</a>
+<a class="toc-l3" href="#2-o1" data-target="2-o1">분포에서 보간과 저장 상태 확인하기</a>
+<a class="toc-l3" href="#4" data-target="4">저장 범위를 변경하는 경우</a>
+<a class="toc-l2" href="#retest" data-target="retest">학습된 결과 다시 평가하기</a>
+<a class="toc-l2" href="#diagnosis" data-target="diagnosis">평가값이 예상과 다를 때 확인할 것</a>
+<a class="toc-l2" href="#implementation" data-target="implementation">구현과 실행 위치</a></div>
 </nav>
-<main><h1 id="_1">운영 절차<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
-<p>데이터 재생성, 재평가처럼 실행이 따르는 작업. 개념 설명은 <a href="preprocessing.html">전처리</a> 에 있다.</p>
-<h2 id="common">공통 주의<a class="headerlink" href="#common" title="Permanent link">#</a></h2>
-<ul>
-<li>h5 읽기에는 <code>import hdf5plugin</code> 이 필요하다 (zstd/blosc2 압축).</li>
-<li><code>outputs/</code> 는 git 무시 대상이라 gitignore 를 따르는 검색 도구에 잡히지 않는다. 얼려둔 설정,
-  학습 상태 파일, 결과 csv 를 찾을 때는 일반 <code>grep</code> 이나 파이썬으로 따로 훑어야 한다.</li>
-</ul>
-<h2 id="building-regen">aicfd-grid-building-physical 데이터 재생성<a class="headerlink" href="#building-regen" title="Permanent link">#</a></h2>
-<p>보관된 1,392케이스로 학습하려면 OMV 의 <code>h5/uint16/gt_z_fluent</code> 를 로컬 <code>data/h5/uint16/gt_z_fluent</code> 에 준비한다.
-전체 높이 원본과 압축본의 경로는 <a href="preprocessing.html#building-physical-h5">데이터셋 설명</a>에 있다.</p>
-<p>아래에서 1 단계는 원본 H5 를 재생성할 때, 2–4 단계는 양자화 범위를 바꿀 때 쓴다. 현재 범위로 압축본을 만들려면
-<a href="#5-uint16">5 단계</a>를 진행한다.</p>
-<h3 id="1-fp32">1. fp32 재생성<a class="headerlink" href="#1-fp32" title="Permanent link">#</a></h3>
-<pre><code class="language-bash">python scripts/preprocess/preprocess.py
-</code></pre>
-<p>스크립트는 전처리 출력의 <code>h5/fp32/gt</code> 에 H5 를 저장하고, 그 상위 디렉터리의
-<code>regen_done.fluent.center.solid-union.txt</code> 에 저장을 마친 케이스를 기록한다. 중단 후 재실행하면 그 기록부터 이어간다.
-전량을 새로 만들 때는 기존 H5 와 완료 기록을 보관하고, 스크립트의 <code>H5_DST_DIR</code> 에 새 출력 위치를 지정한다.</p>
-<h3 id="2-o1">2. O(1) 분포 측정<a class="headerlink" href="#2-o1" title="Permanent link">#</a></h3>
-<p>clip 임계값은 데이터 분포를 기준으로 정한다. 그래서 임계값을 계산하기 전에, 보간 아티팩트가 분포의
-상단 꼬리를 왜곡하고 있지 않은지부터 확인한다. fluid 영역에서 필드별 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 값의 분포를 본다.
-building 의 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 은 velocity <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mord">/</span><span class="mord mathnormal">s</span></span></span></span>, pressure <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mord">/</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span>, k <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord">/</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> 다.</p>
+<main>
+<h1 id="_1">데이터 준비와 재평가<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
+<p class="lead">이미 보관된 데이터를 사용할 때, 새 학습 데이터를 만들 때, 학습이 끝난 결과를 다시 평가할 때 필요한 작업은 서로 다르다. 이 페이지는 각 작업이 무엇을 입력으로 받아 어떤 결과를 만드는지 설명한다. 실행 파일과 설정 위치는 마지막의 구현 표에서 확인할 수 있다.</p>
 <div class="tw"><table>
-<thead>
-<tr>
-<th>확인</th>
-<th>정상</th>
-</tr>
-</thead>
+<thead><tr><th>하려는 일</th><th>준비된 입력</th><th>확인할 절차</th></tr></thead>
 <tbody>
-<tr>
-<td>격자 최댓값 대 원본 점군 최댓값</td>
-<td>같다. 경계 행·열에 몰림이 없다</td>
-</tr>
-<tr>
-<td>p99 / p99.9 / p99.95 / p99.99 / max</td>
-<td>완만하게 증가하고 값이 도메인 내부에 분포한다</td>
-</tr>
-<tr>
-<td>원본 표준편차 대 p99.9 윈저화 표준편차</td>
-<td>차이가 작다</td>
-</tr>
-</tbody>
-</table></div>
-<p>위험 신호는 두 가지가 같이 나타나는 경우다. 하나는 p99.9 와 최댓값 사이가 갑자기 벌어지는 것(꼬리가 완만하지 않고
-몇 개 화소만 멀리 튀어 있다는 뜻), 다른 하나는 그 화소들이 도메인 경계 행·열에 몰려 있는 것이다.
-둘이 겹치면 실제 현상이 아니라 보간 아티팩트가 남아 있는 것이므로, 임계값을 정하기 전에 보간 단계부터 고쳐야 한다.</p>
-<h3 id="3-clip">3. clip 임계값 결정<a class="headerlink" href="#3-clip" title="Permanent link">#</a></h3>
-<p>building 은 clip 임계값과 저장 범위가 같은 숫자다 (<a href="preprocessing.html#clip">전처리 — O(1) clip</a>).
-그래서 이 단계에서 정하는 것은 필드별 저장 범위 하나뿐이다. 2 단계에서 본 최소·최대와 quantile 을 놓고,
-실제로 일어난 극단값은 남기고 보간 blowup 만 걸러낼 수 있을 만큼 범위를 넉넉하게 정한다.
-잘려 나가는 화소가 필드당 0.01~0.05% 를 넘으면 임계값 문제가 아니라 분포 문제이므로 2 단계로 돌아간다.</p>
-<p><code>aicfd-grid-indoor-physical</code> 은 같은 자리에서 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1.6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">99.9</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span><span class="mord">∣</span><span class="mclose">)</span></span></span></span> 규칙을 쓴다.
-데이터가 작아 clip 과 저장 범위를 따로 둘 수 있어서다. building 에 그대로 옮겨 쓰는 숫자가 아니다.</p>
-<h3 id="4">4. 양자화 범위 재산정<a class="headerlink" href="#4" title="Permanent link">#</a></h3>
-<p>3 단계에서 정한 범위를 <code>clipper.py</code> 와 <code>compressor.py</code> 의 <code>MINMAX_DICT</code> 에 함께 넣는다.
-학습 loader 가 물리값을 같은 범위로 복원하도록 <code>src/utils/dataset.py</code> 의 <code>compute_dataset_maxima</code> 도 맞춘다.
-범위는 clip 을 지난 값의 실제 최소·최대를 감싸야 하고(solid=0 도 그 안에 들어간다),
-좁을수록 uint16 한 칸이 나타내는 물리량이 작아져 정밀도가 올라간다.</p>
-<div class="admonition warning">
-<p class="admonition-title">범위 변경은 재학습을 수반한다</p>
-<p>양자화 범위는 dequantization 계수라서, 바꾸면 기존 checkpoint 및 함께 얼려둔 설정과 호환되지 않는다.
-새 양자화 범위로 저장한 학습용 H5 에서 정규화 통계를 다시 계산하고 학습한다.</p>
-</div>
-<h3 id="5-uint16">5. uint16 압축과 학습 높이 선택<a class="headerlink" href="#5-uint16" title="Permanent link">#</a></h3>
-<p>모듈 repo 에서 fp32 원본을 <code>data/h5/fp32/gt</code> 에 준비한다. 압축기는 <code>data/h5/uint16/gt</code> 에 이미 있는 파일을
-건너뛰므로 새 양자화 작업은 빈 출력 디렉터리에서 시작한다. 이어서 Fluent <code>4.case_data</code> 위치를 넘겨 학습용 높이를 선택한다.</p>
-<pre><code class="language-bash">python scripts/preprocess/compressor.py
-python scripts/preprocess/clip_z_by_geometry_presence.py --case-data-dir /path/to/4.case_data
-</code></pre>
-<p>두 번째 명령은 <code>data/h5/uint16/gt_z_fluent</code> 를 만든다. 케이스 수와 H5 의 실제 단면 높이를 확인한다.
-양자화 범위를 바꿨다면 dequantization 후 2 단계의 분포와 포화 화소 수를 다시 확인한다.</p>
-<h2 id="retest">재평가<a class="headerlink" href="#retest" title="Permanent link">#</a></h2>
-<p><code>retest.py</code> 는 얼려둔 <code>outputs/*/.hydra/config.yaml</code> 의 <code>test_metric_names</code> 를 읽어
-<code>evaluate_one_epoch</code> 에 위임한다. 지표 이름을 하드코딩하지 않으므로 기존 checkpoint 를 무효화하지 않는다.</p>
-<p><code>--save-eval-plots false</code> 로 실행하면 평가 이미지·PLY 를 재생성하지 않는다.</p>
-<div class="admonition note">
-<p class="admonition-title">얼려둔 설정에 지표 이름을 추가하면 재개가 깨진다</p>
-<p>과거 학습의 <code>train_state.yaml</code> 에 없는 지표 이름을 얼려둔 설정에 넣으면 재개 시 길이가 맞지 않아 실패한다.
-또한 그 학습이 "무엇을 측정했는지"를 사후에 바꾸는 일이 된다. 과거 학습에서 새 지표가 필요하면 전체 재평가를 돌린다.</p>
-</div>
-<h2 id="diagnosis">결과 진단<a class="headerlink" href="#diagnosis" title="Permanent link">#</a></h2>
-<p>지표가 이상해 보일 때 위에서부터 순서대로 확인한다. 대부분은 1~2번에서 원인이 드러난다.</p>
-<ol>
-<li><strong>오차 에너지 분해</strong> — <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> (mesh 는 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord mathnormal">A</span></span></span></span>)를 정답 크기 분위 구간별로 나눠 본다.
-   상위 1% 가 대부분을 차지한다면 몇 개 안 되는 극단점이 지표 값을 거의 다 결정하고 있는 상황이다.</li>
-<li><strong>샘플별 값 대 전체 합산 값</strong> — 재평가는 샘플 평균이다. 둘이 크게 다르면 소수 슬라이스나 mesh 가 튄 것이다.</li>
-<li><strong>양자화 포화</strong> — 포화 화소 수가 0 이 아니면 fp32 가 저장 범위를 넘고 있다.</li>
-<li><strong>정규화 통계</strong> — 학습 공간의 표준편차가 1 에서 크게 벗어나면 통계 캐시가 옛 데이터 기준일 수 있다.</li>
-</ol>
-<p>해석 기준은 <a href="metrics.html#interpretation">Metric — 해석</a> 참고.</p></main>
+<tr><td>보관된 데이터로 학습 준비</td><td>학습용으로 정리된 H5</td><td><a href="#building-regen">보관된 학습 데이터 준비</a></td></tr>
+<tr><td>CFD 결과를 새 학습 데이터로 변환</td><td>CFD 의 좌표·물리량과 형상</td><td><a href="#1-fp32">전체 높이 데이터 생성</a> 후 <a href="#5-uint16">압축과 높이 선택</a></td></tr>
+<tr><td>전체 높이 원본을 학습용으로 준비</td><td>전체 높이 fp32 H5</td><td><a href="#5-uint16">압축과 높이 선택</a></td></tr>
+<tr><td>학습된 결과의 지표를 다시 계산</td><td>checkpoint, 당시 설정, 대응하는 테스트 데이터</td><td><a href="#retest">재평가</a></td></tr>
+</tbody></table></div>
+<h2 id="common">기존 결과와 새 결과의 구분<a class="headerlink" href="#common" title="Permanent link">#</a></h2>
+<p>데이터나 평가 결과를 새로 만들 때에는 비교 기준이 되는 기존 결과를 함께 보관한다. 학습 가중치와 설정을 저장한 checkpoint 뿐 아니라, 정규화 값·로그·원래 지표와 그 학습에 사용한 데이터가 한 결과를 이룬다. 새 결과가 생겼다는 이유만으로 이전 결과의 보존 조건이 충족되는 것은 아니다.</p>
+<p>재평가는 기존 그림과 저장된 평가값을 갱신한다. 보호 대상인 완료 결과와 비교 기준은 <a href="https://github.com/englink-dev/aicfd/blob/40d8a60b196482f2ae85730c3304425e74999e20/CLAUDE.md#L8-L45">저장소의 결과 보존 규칙</a>에 따라 먼저 보존하고, 어느 데이터와 학습 결과에서 새 평가를 만들었는지 구분한다.</p>
+<h2 id="building-regen">aicfd-grid-building-physical — 학습 데이터 준비<a class="headerlink" href="#building-regen" title="Permanent link">#</a></h2>
+<p>이 저장소는 건물 주변 CFD 의 유속·압력 등을 높이별 단면으로 저장한다. H5 에는 물리량뿐 아니라 형상과 해석 조건도 함께 들어 있다. 보관된 1,392 case 를 사용할 때에는 이미 학습 높이까지 선택된 uint16 H5 를 학습 위치에 준비한다. 원본과 학습용 데이터의 위치는 <a href="preprocessing.html#building-physical-h5">데이터셋 설명</a>에 있다.</p>
+<figure class="wiki-figure">
+<div class="diagram"><ol class="flow-steps">
+<li class="flow-step"><strong>CFD 결과</strong><span>좌표·물리량·형상</span></li>
+<li class="flow-step"><strong>전체 높이 원본</strong><span>단면별 물리값을 fp32 로 저장</span></li>
+<li class="flow-step"><strong>압축된 전체 높이</strong><span>같은 단면을 uint16 로 저장</span></li>
+<li class="flow-step"><strong>학습용 데이터</strong><span>Fluent 출력 높이와 건물 높이를 반영</span></li>
+</ol></div>
+<figcaption class="caption">새로 만드는 경우의 데이터 흐름. 전체 높이 fp32 가 있으면 압축부터, 학습용 uint16 이 있으면 학습 위치에 준비하는 단계부터 시작한다.</figcaption>
+</figure>
+<h3 id="1-fp32">CFD 에서 전체 높이 데이터 만들기<a class="headerlink" href="#1-fp32" title="Permanent link">#</a></h3>
+<p>CFD 의 좌표·물리량과 형상을 같은 단면 격자로 옮겨 전체 높이 H5 를 만든다. 생성된 파일에는 유속·압력 등의 물리값이 fp32 로 저장된다. 완료한 case 는 별도 기록에 남으므로 중단 뒤에는 그 기록을 기준으로 이어서 처리한다.</p>
+<p>생성이 끝나면 case 수, 실제 단면 높이, 형상과 물리량의 위치를 확인한다. 전량을 다시 만드는 경우에는 기존 H5 와 완료 기록을 보존하고 새 출력 위치를 사용한다. 실행 파일과 출력 위치를 정하는 부분은 <a href="#implementation">구현 위치</a>에 연결했다.</p>
+<h3 id="5-uint16">전체 높이 원본에서 학습용 데이터 만들기<a class="headerlink" href="#5-uint16" title="Permanent link">#</a></h3>
+<p>먼저 전체 높이 fp32 를 uint16 로 압축해 저장 크기를 줄인다. 이어서 Fluent 가 압력과 유속 그림을 출력하도록 지정한 높이를 읽어 학습 범위를 정한다. 그보다 높은 위치에 건물이 남아 있으면 마지막 건물 단면까지 포함한다.</p>
+<p>결과는 학습용 높이로 정리된 H5 다. 압축 후 물리값으로 복원했을 때 값의 범위가 맞는지, 높이 선택 후 case 수와 실제 단면 높이가 맞는지 확인한다. 압축기는 같은 이름의 기존 출력 파일을 건너뛰므로 새 저장 세대는 빈 출력 위치에 만든다.</p>
+<h3 id="3-clip">물리값을 제한하는 범위와 저장하는 범위<a class="headerlink" href="#3-clip" title="Permanent link">#</a></h3>
+<p>전처리의 clip 은 Fluent 그림과 같은 범위로 물리값을 제한한다. uint16 저장 범위는 그 값을 정수로 기록하고 다시 물리값으로 복원할 때 쓰는 범위다. 두 범위의 역할과 값은 다음과 같다.</p>
+<div class="tw"><table>
+<thead><tr><th>물리량</th><th>전처리 clip</th><th>uint16 저장 범위</th></tr></thead>
+<tbody>
+<tr><td>velocity</td><td>크기 0–100 m/s, 방향 유지</td><td>각 방향 성분 −150–150 m/s</td></tr>
+<tr><td>pressure</td><td>−1500–2700 Pa</td><td>−12500–3500 Pa</td></tr>
+<tr><td>난류 운동에너지 k</td><td>0–1500 m²/s²</td><td>0–1500 m²/s²</td></tr>
+</tbody></table></div>
+<p>velocity 는 각 방향 성분을 따로 잘라 방향을 바꾸는 대신, 벡터 전체를 같은 비율로 줄여 크기를 제한한다. k 에는 대응하는 Fluent 그림 범위가 없어 저장 범위를 clip 에도 사용한다.</p>
+<h3 id="2-o1">분포에서 보간과 저장 상태 확인하기<a class="headerlink" href="#2-o1" title="Permanent link">#</a></h3>
+<p>큰 값이 생긴 위치와 원본 CFD 의 값을 함께 확인한다. 단면의 최댓값만 보면 실제로 유속이 큰 곳과 보간 과정에서 값이 과도하게 커진 곳을 구별하기 어렵다. 최댓값 주변의 위치, 상위 quantile, 원본 점군의 값을 함께 보면 어느 단계에서 차이가 생겼는지 좁힐 수 있다.</p>
+<div class="tw"><table>
+<thead><tr><th>확인할 것</th><th>그 결과로 알 수 있는 것</th></tr></thead>
+<tbody>
+<tr><td>원본 점군과 단면 격자의 큰 값·위치</td><td>CFD 에도 있던 변화인지, 보간 뒤에 생긴 값인지</td></tr>
+<tr><td>p99, p99.9, p99.95, p99.99 와 최댓값</td><td>상위 값이 점진적으로 커지는지, 소수 화소만 크게 벗어나는지</td></tr>
+<tr><td>uint16 을 물리값으로 복원한 분포</td><td>저장 범위 끝에 값이 포화되거나 복원 기준이 달라지지 않았는지</td></tr>
+</tbody></table></div>
+<p>quantile 은 값의 크기순 위치다. 예를 들어 p99.9 보다 큰 화소는 전체의 상위 0.1%에 해당한다. 다른 inlet speed 의 분포를 비교하는 방법은 <a href="nondim.html">정규화 설명</a>에 있다.</p>
+<h3 id="4">저장 범위를 변경하는 경우<a class="headerlink" href="#4" title="Permanent link">#</a></h3>
+<p>저장 범위를 좁히면 uint16 한 단계가 나타내는 물리값 간격이 작아져 양자화 오차가 줄어든다. 대신 범위를 벗어나는 값을 함께 확인해야 한다. 이 변경은 일반적인 압축 작업과 구분한다.</p>
+<p>저장 파일과 물리값 복원 기준이 다르면 같은 정수가 다른 물리값으로 읽힌다. 압축기와 학습 loader 의 복원 범위를 함께 맞추고, 새 범위로 만든 데이터에서 정규화 통계를 계산해 학습한다. 이전 데이터와 완료된 학습 결과는 해당 세대의 설정과 함께 보존한다.</p>
+<h2 id="retest">학습된 결과 다시 평가하기<a class="headerlink" href="#retest" title="Permanent link">#</a></h2>
+<p>재평가는 저장된 checkpoint 로 테스트 지표를 다시 계산한다. 입력은 해당 학습의 가중치·설정과 대응하는 테스트 데이터다. 계산할 지표는 학습 때 저장한 설정에서 읽는다.</p>
+<div class="tw"><table>
+<thead><tr><th>결과</th><th>재평가가 하는 일</th><th>확인할 것</th></tr></thead>
+<tbody>
+<tr><td>수치 지표</td><td>테스트 결과와 fold 별 평가 상태를 갱신하고 전체 평가가 끝나면 보고서를 만든다</td><td>대상 fold, 지표의 단위와 계산 영역</td></tr>
+<tr><td>평가 그림·PLY</td><td>그림 저장을 선택하면 기존 평가 그림을 새로 만든다</td><td>같은 case·조건의 정답과 예측인지</td></tr>
+<tr><td>저장된 checkpoint</td><td>새 테스트 지표와 평가에 사용한 설정을 기록한다</td><td>기존 완료 결과가 보존되어 있고 새 평가의 출처가 구분되는지</td></tr>
+</tbody></table></div>
+<p>그림을 다시 만들지 않고 지표만 계산하는 선택도 있다. 실행 대상과 그림 저장 옵션은 <a href="#implementation">재평가 도구의 실행 인터페이스</a>에서 확인할 수 있다. 새 지표를 추가한 평가가 필요할 때에는 기존 학습 기록의 이름만 바꾸지 않고, 새 평가 조건과 원래 기록을 구분한다.</p>
+<h2 id="diagnosis">평가값이 예상과 다를 때 확인할 것<a class="headerlink" href="#diagnosis" title="Permanent link">#</a></h2>
+<p>오차가 크다는 결과만으로 원인을 정하기보다, 어느 case 와 어느 위치가 그 값에 기여했는지 확인한다. 지표가 측정하는 양은 <a href="metrics.html#interpretation">평가 지표의 해석</a>에 설명되어 있다.</p>
+<div class="tw"><table>
+<thead><tr><th>확인</th><th>살펴볼 내용</th></tr></thead>
+<tbody>
+<tr><td>오차가 큰 위치</td><td>정답이 큰 영역과 작은 영역을 나눠 오차의 기여도를 본다. 급기구 등 작은 영역이 전체 지표에 크게 영향을 주는지 확인한다.</td></tr>
+<tr><td>case 별 차이</td><td>샘플별 지표의 평균과 전체 합산 지표가 크게 다르면 샘플별 결과를 살펴 어떤 case 의 영향이 큰지 확인한다.</td></tr>
+<tr><td>저장 범위</td><td>범위 끝에 몰린 값이 원본에도 있었는지, 양자화·복원 중 생겼는지 확인한다.</td></tr>
+<tr><td>정규화 기준</td><td>통계 기반 정규화를 쓰는 경우, 현재 데이터와 checkpoint 에 저장된 기준이 어떤 조건에 대응하는지 확인한다.</td></tr>
+</tbody></table></div>
+<h2 id="implementation">구현과 실행 위치<a class="headerlink" href="#implementation" title="Permanent link">#</a></h2>
+<p>아래 코드는 <code>aicfd-grid-building-physical</code> 의 확인 위치다. 링크는 확인한 commit 에 고정되어 있다. H5 압축 읽기에 필요한 라이브러리와 구체적인 실행 옵션도 해당 파일에 있다.</p>
+<div class="tw implementation"><table>
+<thead><tr><th>설명한 동작</th><th>파일·함수</th><th>코드 범위</th></tr></thead>
+<tbody>
+<tr><td>전체 높이 H5 저장과 재개 기록</td><td>preprocess.py — save_as_h5 및 실행부</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/preprocess.py#L41-L63">H5 저장</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/preprocess.py#L130-L161">case 선택·완료 기록</a></td></tr>
+<tr><td>물리량 clip 과 velocity 방향 보존</td><td>pp_utils.py — CLIP_RANGE, vector_interpolation</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L43-L46">clip 범위</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L129-L140">범위 적용</a></td></tr>
+<tr><td>uint16 압축과 기존 파일 건너뛰기</td><td>compressor.py — run_one, main</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/compressor.py#L16-L46">범위·압축</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/compressor.py#L51-L61">출력 선택</a></td></tr>
+<tr><td>물리값 복원에 쓰는 저장 범위</td><td>dataset.py — compute_dataset_maxima</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/src/utils/dataset.py#L337-L350">복원 기준</a></td></tr>
+<tr><td>Fluent 출력 높이와 건물 단면 선택</td><td>clip_z_by_geometry_presence.py — fluent_export_top, get_keep_length</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/clip_z_by_geometry_presence.py#L30-L55">높이 결정</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/clip_z_by_geometry_presence.py#L122-L128">실행 옵션</a></td></tr>
+<tr><td>재평가 입력·갱신 파일·실행 옵션</td><td>retest.py — load_output_cfg, FoldRetester.retest, parse_args</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L227-L234">입력 설정</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L314-L342">그림·checkpoint 갱신</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L346-L407">fold·보고서</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L414-L434">실행 옵션</a></td></tr>
+</tbody></table></div>
+
+</main>
 </div>
 <div class="controls">
   <button id="themebtn" title="라이트/다크">&#9681;</button>
@@ -222,6 +220,8 @@ python scripts/preprocess/clip_z_by_geometry_presence.py --case-data-dir /path/t
 </div>
 <script>
 (function(){
+ function revealHash(){var id=decodeURIComponent(location.hash.slice(1)),el=document.getElementById(id);if(!el)return;for(var p=el;p;p=p.parentElement){if(p.tagName==='DETAILS')p.open=true;}}
+ revealHash();addEventListener('hashchange',revealHash);
  var links=[].slice.call(document.querySelectorAll('#toc a'));
  var heads=links.map(function(a){return document.getElementById(a.dataset.target)}).filter(Boolean);
  var sidebar=document.getElementById('sidebar'),tick=false;
@@ -251,3 +251,4 @@ python scripts/preprocess/clip_z_by_geometry_presence.py --case-data-dir /path/t
 </script>
 </body>
 </html>
+
