@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>실측 결과</title>
+<title>검증 결과 읽기</title>
 <link rel="stylesheet" href="assets/katex/katex.min.css">
 <style>
 :root {
@@ -153,7 +153,7 @@ body.collapsed main{padding-left:3.2rem}
 <p class="evidence"><a href="history.html#legacy-error-energy">당시 오차 분포표와 분석 조건</a> · <a href="metrics.html#interpretation">MAE·relative L2·R²를 읽는 기준</a></p>
 <h2 id="application-results">Airvue — 원본과 변경안에서 결과 읽기<a class="headerlink" href="#application-results" title="Permanent link">#</a></h2>
 <p>제품에서는 원본 기도와 변경한 기도의 예측 결과를 나란히 놓고 유속 분포와 압력강하를 읽는다. 아래 화면의 두 열은 원본과 변경안이다. CFD 정답과 AI 예측을 대조하는 정확도 검증 그림과는 비교 대상이 다르다.</p>
-<figure class="wiki-figure"><img src="assets/airvue-results.png" alt="Airvue에서 원본 기도와 변경안을 나란히 표시하고 유선, 유속 색 범례, 압력강하를 비교한 실제 결과 화면" loading="lazy"><figcaption class="caption">실제 Airvue 결과 화면. 원본·변경안의 유선과 유속 분포, 압력강하를 함께 비교한다. 유속은 m/s, pressure 와 압력강하는 Pa 로 읽는다. <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/.github/readme-assets/results.png">화면 원본</a> · <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/README.md#L44-L70">제품 결과 설명</a></figcaption></figure>
+<figure class="wiki-figure"><a class="image-link" href="assets/airvue-results.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/airvue-results.png" alt="Airvue에서 원본 기도와 변경안을 나란히 표시하고 유선, 유속 색 범례, 압력강하를 비교한 실제 결과 화면" loading="lazy"></a><figcaption class="caption">실제 Airvue 결과 화면. 원본·변경안의 유선과 유속 분포, 압력강하를 함께 비교한다. 유속은 m/s, pressure 와 압력강하는 Pa 로 읽는다. <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/.github/readme-assets/results.png">화면 원본</a> · <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/README.md#L44-L70">제품 결과 설명</a></figcaption></figure>
 <h2 id="batch-independence">지표 집계 — batch 분할과 무관한 평균<a class="headerlink" href="#batch-independence" title="Permanent link">#</a></h2>
 <p>같은 sample 집합은 batch 를 어떻게 나눠도 같은 결과를 내야 한다. 각 sample 에서 지표를 먼저 계산하고, batch 의 평균을 sample 수로 가중하면 전체 sample 평균과 같아진다.</p>
 <details><summary>집계 검증에 기록된 비교값</summary><p>기존 검증 기록에서는 batch 크기 1·2·3·4·6·12에서 여섯 지표가 소수점 9자리까지 같았다. sample 을 구분하지 않고 batch 전체를 한 번에 계산한 비교값은 2.01과 1.57이었다. 작은 값 1.57을 기준으로 약 28% 차이다.</p><p>이 수치는 batch 단위 집계가 결과를 바꿀 수 있음을 보여 주는 계산 검증 기록이다. 어떤 field 의 예측이 더 좋은지를 비교한 성능표는 아니다.</p><p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/validation.html#L256-L261">기록된 집계 검증값</a></p></details>

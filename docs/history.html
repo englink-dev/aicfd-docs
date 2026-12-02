@@ -154,13 +154,13 @@ body.collapsed main{padding-left:3.2rem}
 <h3 id="archived-indoor-example">aicfd-grid-indoor-physical — 실내 단면의 유속·온도<a class="headerlink" href="#archived-indoor-example" title="Permanent link">#</a></h3>
 <p>높이 1.6 m 의 실내 단면에서 유속과 온도 분포를 비교한다. 이 그림은 저장소 README 에 보관된 예측 예시이며, 현행 native topology 데이터로 새로 학습한 결과로 제시하지 않는다.</p>
 <figure class="wiki-figure">
-<img src="assets/indoor-evaluation.jpg" alt="실내 높이 1.6 m 단면의 실제 평가 그림. 위는 velocity, 아래는 temperature. 왼쪽 CFD와 오른쪽 회귀 예측을 비교한다." width="1200" height="1207" loading="lazy">
+<a class="image-link" href="assets/indoor-evaluation.jpg" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/indoor-evaluation.jpg" alt="실내 높이 1.6 m 단면의 실제 평가 그림. 위는 velocity, 아래는 temperature. 왼쪽 CFD와 오른쪽 회귀 예측을 비교한다." width="1200" height="1207" loading="lazy"></a>
 <figcaption class="caption">기본 회귀 설정 reg-256-base, fold01, z = 1.6 m. 위는 velocity, 아래는 temperature 이며 왼쪽은 CFD, 오른쪽은 예측이다. <a href="https://github.com/englink-dev/aicfd-grid-indoor-physical/blob/ac99c3fc89e2b7c14bb935856762e8722dac478a/README.md#L50-L64">그림의 조건과 데이터 세대 설명</a>. 이 한 단면의 그림과 아래 등록 지표 행의 집계 범위는 구분한다.</figcaption>
 </figure>
 <h3 id="archived-wss-example">aicfd-mesh-nasal-physical — 비강 벽면 WSS<a class="headerlink" href="#archived-wss-example" title="Permanent link">#</a></h3>
 <p>비강 벽면의 WSS 분포를 옆과 위에서 비교한다. 아래 그림은 개편 전 좌표 입력·eigenpair 512 설정의 예측 예시다. 색은 같은 범위의 WSS 크기를 나타내며 단위는 N/m² 다.</p>
 <figure class="wiki-figure">
-<img src="assets/nasal-wss-comparison.png" alt="비강 벽면의 실제 WSS 평가 그림. 위는 CFD, 아래는 예측이며 왼쪽 옆면과 오른쪽 윗면을 같은 N/m² 색 범위로 비교한다." width="1950" height="808" loading="lazy">
+<a class="image-link" href="assets/nasal-wss-comparison.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/nasal-wss-comparison.png" alt="비강 벽면의 실제 WSS 평가 그림. 위는 CFD, 아래는 예측이며 왼쪽 옆면과 오른쪽 윗면을 같은 N/m² 색 범위로 비교한다." width="1950" height="808" loading="lazy"></a>
 <figcaption class="caption">위는 CFD, 아래는 예측. 왼쪽은 side view, 오른쪽은 top view 이며 두 결과의 color scale 은 같다. 이 그림은 xyz·eigenpair 512 설정의 보관 예시다. <a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/4938037be589492b16e94eaa07f6ad5905bc20e9/README.md#L60-L71">기존 설정의 구분과 그림 조건</a>. 현행 기본 설정의 수치와 섞어 비교하지 않는다.</figcaption>
 </figure>
 
