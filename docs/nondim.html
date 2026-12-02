@@ -111,7 +111,7 @@ body.collapsed main{padding-left:3.2rem}
 <div class="layout">
 <nav id="sidebar">
   <div class="brand">aicfd</div>
-  <div class="brand-sub">CFD 예측 모델 기술 문서</div>
+  <div class="brand-sub">AI-CFD 설명 위키</div>
   <div id="pagenav"><a class="" href="../index.html">개요</a>
 <a class="" href="metrics.html">Metric</a>
 <a class="" href="preprocessing.html">전처리</a>
@@ -119,7 +119,7 @@ body.collapsed main{padding-left:3.2rem}
 <a class="" href="design-notes.html">설계 근거</a>
 <a class="" href="runbook.html">운영 절차</a>
 <a class="" href="troubleshooting.html">장비 이슈</a>
-<a class="" href="validation.html">실측</a>
+<a class="" href="validation.html">검증</a>
 <a class="" href="history.html">이력</a></div>
   <div id="toc"><a class="toc-l1" href="#nondim" data-target="nondim">학습값과 물리량</a>
 <a class="toc-l2" href="#per-model" data-target="per-model">여섯 모델의 변환</a>
@@ -392,7 +392,7 @@ volume mesh 없이도 cavity 부피가 나온다.</p>
 </div>
 </details>
 
-<details id="wss-reference-stress"><summary>공통 계수 γ: 물리상수로 학습값의 크기를 맞추는 방법</summary><div class="detail-body"><p>γ는 CFD 설정의 밀도·점도와 호흡 유량의 단위에서 정한다. 유량과 부피를 반영한 WSS 에 이 계수를 적용하면, 아래 <a href="#wss-si">마찰계수와 Re 로 표현한 무차원 값</a>이 된다.</p><p>유량과 부피 항은 case 에 따라 달라지지만, 같은 CFD 물성치를 사용하는 case 에는 같은 γ를 적용한다. 따라서 학습용 데이터의 구성을 바꾸어도 물리량을 읽는 기준은 유지된다.</p><p>이 공통 배율은 작은 수를 학습에서 다루기 좋은 크기로 옮긴다. 예측값을 원래 단위로 읽을 때는 같은 배율로 나눈다. 적용한 계수와 실제 데이터의 분포는 <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-theory-details.md#wss-coefficient">계수 계산과 집계 기록</a>에 있다.</p></div></details>
+<details id="wss-reference-stress"><summary>공통 계수 γ: 물리상수로 학습값의 크기를 맞추는 방법</summary><div class="detail-body"><p>γ는 CFD 설정의 밀도·점도와 호흡 유량의 단위에서 정한다. 유량과 부피를 반영한 WSS 에 이 계수를 적용하면, 아래 <a href="#wss-si">마찰계수와 Re 로 표현한 무차원 값</a>이 된다.</p><p>유량과 부피 항은 case 에 따라 달라지지만, 같은 CFD 물성치를 사용하는 case 에는 같은 γ를 적용한다. 따라서 학습용 데이터의 구성을 바꾸어도 물리량을 읽는 기준은 유지된다.</p><p>이 공통 배율은 작은 수를 학습에서 다루기 좋은 크기로 옮긴다. 예측값을 원래 단위로 읽을 때는 같은 배율로 나눈다. 변환한 값의 분포는 <a href="design-notes.html#wss-estimator">사례별 대표값과 전체 벽면의 대표값</a>으로 나누어 읽는다. 적용한 계수는 <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-theory-details.md#wss-coefficient">계수 계산과 집계 기록</a>에 있다.</p></div></details>
 
 <h3 id="wss-clip">WSS — 큰 값과 면적가중 투영<a class="headerlink" href="#wss-clip" title="이 항목 링크">#</a></h3>
 

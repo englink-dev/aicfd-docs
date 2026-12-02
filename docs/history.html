@@ -103,7 +103,7 @@ body.collapsed main{padding-left:3.2rem}
 <div class="layout">
 <nav id="sidebar">
   <div class="brand">aicfd</div>
-  <div class="brand-sub">CFD 예측 모델 기술 문서</div>
+  <div class="brand-sub">AI-CFD 설명 위키</div>
   <div id="pagenav"><a class="" href="../index.html">개요</a>
 <a class="" href="metrics.html">Metric</a>
 <a class="" href="preprocessing.html">전처리</a>
@@ -111,7 +111,7 @@ body.collapsed main{padding-left:3.2rem}
 <a class="" href="design-notes.html">설계 근거</a>
 <a class="" href="runbook.html">운영 절차</a>
 <a class="" href="troubleshooting.html">장비 이슈</a>
-<a class="" href="validation.html">실측</a>
+<a class="" href="validation.html">검증</a>
 <a class="cur" href="#">이력</a></div>
   <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">변경 이력</a>
 <a class="toc-l2" href="#archived-examples" data-target="archived-examples">보관된 실제 예측 그림</a>
@@ -368,7 +368,11 @@ H400000v40H845.2724
 s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
 c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
 M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1883em;"><span></span></span></span></span></span></span></span></span>를 비교했다. 이 dimensionless group은 유량과 부피의 영향을 반영한 뒤에도 기도 형상에 따른 차이가 남는지 보는 기준이다.</p>
-<p>당시 정규화 문서는 중앙값 25.6과 범위 15.2–42.3을 기록했다. 평판 Blasius 값 0.664보다 큰 값은 실제 기도의 굴곡·분기 등 형상에 따른 차이가 이 단순한 기준에 남는다는 해석으로 이어졌다. 원문별 집계 수치와 전체 벽면적을 가중한 재계산은 <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-theory-details.md#wss-statistics">WSS 통계의 출처·집계 범위</a>에서 확인할 수 있다.</p>
+<p>당시 정규화 문서의 <strong>25.6 (15.2–42.3)</strong>은 형상·호흡 조건이 다른 사례를 하나씩 비교하는 집계로 재현된다. 먼저 각 사례에서 벽 면적의 절반을 아래에 두는 정규화 WSS 값, 즉 면적가중 중앙값을 구한다. 이렇게 얻은 100개 대표값에서 다시 중앙값을 구하면 25.6이며, 사례별 대표값의 최솟값과 최댓값은 15.2와 42.3이다. 이때는 벽면적의 크기와 관계없이 각 사례를 같은 비중으로 본다.</p>
+<p>전체 자료에서 벽면적의 절반을 나누는 값을 보려면, 사례별로 대표값을 먼저 구하지 않고 100개 사례의 벽을 한데 모아 면적가중 중앙값을 구한다. 이 결과는 <strong>26.95</strong>다. 벽면적이 큰 사례가 더 많은 비중을 차지하고, 각 사례 안에서 낮은 값과 높은 값이 얼마나 넓게 퍼져 있는지도 함께 반영된다. 25.6은 사례 하나하나를 비교하는 값이고, 26.95는 전체 벽면을 대표하는 값이다.</p>
+<p>추가 제공된 사례별 집계표를 다시 계산하면, 현재 자료와 보존 자료 모두 당시 문서의 25.6 (15.2–42.3)을 같은 반올림 단위에서 재현한다. 전체 벽면을 모은 26.95는 함께 제공된 집계 결과에서 확인된다. <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/wss-median-check.csv">사례별 집계표</a> · <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/wss-median-check.json">전체 벽면과 사례별 집계 결과</a></p>
+<p>평판 Blasius 값 0.664보다 큰 값은 실제 기도의 굴곡·분기 등 형상에 따른 차이가 이 단순한 기준에 남는다는 해석으로 이어졌다. 유량과 부피를 반영해 공통 척도로 옮겨도, 모든 사례의 벽에서 같은 값이 나오는 것은 아니다.</p>
+<p>2026-08-26의 후속 문서와 구현 주석에는 전체 벽면의 면적가중 중앙값이 <strong>32</strong>로 기록돼 있다. 32를 산출한 당시 계산 내역은 이번 자료에 포함되지 않아, 이 값은 당시 기록으로 보존한다. <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/wss-history.txt">25.6과 32가 등장한 문서·주석 기록</a> · <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-theory-details.md#wss-statistics">이전 통계의 출처 정리</a></p>
 </section>
 <section>
 <h3 id="legacy-wss-volume-summary">WSS — 부피 보정의 보관 실측<a class="headerlink" href="#legacy-wss-volume-summary" title="Permanent link">#</a></h3>

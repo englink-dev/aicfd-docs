@@ -103,7 +103,7 @@ body.collapsed main{padding-left:3.2rem}
 <div class="layout">
 <nav id="sidebar">
   <div class="brand">aicfd</div>
-  <div class="brand-sub">CFD 예측 모델 기술 문서</div>
+  <div class="brand-sub">AI-CFD 설명 위키</div>
   <div id="pagenav"><a class="" href="../index.html">개요</a>
 <a class="" href="metrics.html">Metric</a>
 <a class="cur" href="#">전처리</a>
@@ -111,7 +111,7 @@ body.collapsed main{padding-left:3.2rem}
 <a class="" href="design-notes.html">설계 근거</a>
 <a class="" href="runbook.html">운영 절차</a>
 <a class="" href="troubleshooting.html">장비 이슈</a>
-<a class="" href="validation.html">실측</a>
+<a class="" href="validation.html">검증</a>
 <a class="" href="history.html">이력</a></div>
   <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">전처리 — CFD 결과를 학습 데이터로 옮기기</a>
 <a class="toc-l2" href="#grid" data-target="grid">grid 모델 — 위치가 정해진 단면으로 읽기</a>
@@ -176,13 +176,14 @@ body.collapsed main{padding-left:3.2rem}
 <p>실내 자료는 원본 물리값도 함께 보관하므로, 압축해 저장한 값을 복원한 뒤 원본과 비교할 수 있다. 학습에 맞게 값의 기준과 크기를 바꾸는 <a href="nondim.html">정규화</a>는 이 저장 과정과 별도로 적용한다.</p>
 <p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#storage">모델별 저장 범위와 복원 검사</a></p>
 <h3 id="building-physical-h5">건물 — 학습에 사용할 높이<a class="headerlink" href="#building-physical-h5" title="이 절 링크">#</a></h3>
-<p>건물의 물리값은 mask 와 같은 픽셀 중심에서 읽는다. 전체 높이의 CFD 결과를 보관하고, 학습에는 건물과 주변 흐름을 포함하는 높이까지 단면을 모아 사용한다.</p>
+<p>건물 형상을 높이별 수평 단면으로 자르고, 각 단면에서 건물과 공기의 위치를 표시한다. CFD 의 압력·속도는 이 mask 와 같은 픽셀 중심에서 읽는다. 형상과 물리값이 같은 위치를 가리키므로, 예측한 흐름도 원래 건물 주변에 다시 표시할 수 있다.</p>
 <figure class="wiki-figure" id="case-building-0001-section">
-<a class="image-link" href="assets/case-evidence/building-0001-section.png" target="_blank" rel="noopener"><img src="assets/case-evidence/building-0001-section.png" alt="건물 case 0001의 3차원 형상과 높이 45 m 단면. 같은 위치의 fluid mask, CFD pressure, CFD velocity magnitude를 나란히 표시한다." width="2401" height="1169" loading="lazy" decoding="async"></a>
-<figcaption>건물 case 0001, inlet speed 26 m/s. 형상을 높이 45 m에서 잘라 mask 와 CFD 정답을 같은 격자에 배치한다. mask 의 진한 부분은 건물, 밝은 부분은 공기다. 오른쪽의 velocity magnitude 에서는 건물 뒤로 이어지는 낮은 속력 영역을 볼 수 있다. 세 단면 그림의 가로축은 CFD y, 세로축은 CFD x 이며, 축에는 m 단위를 사용한다. <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/metadata.json">그림 조건</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/building_0001.npz">원자료</a> · <a href="assets/case-evidence/building-0001-section.svg" target="_blank" rel="noopener">SVG</a></figcaption>
+<a class="image-link" href="assets/case-evidence/building-0001-45m-geometry.png" target="_blank" rel="noopener"><img src="assets/case-evidence/building-0001-45m-geometry.png" alt="Building case 0001의 건물 형상과 지상 45 m 수평 단면. 왼쪽의 파란 평면이 오른쪽의 공기·건물 격자로 이어지며, A부터 D까지는 CFD와 AI 비교에서 다시 읽을 위치다." width="2015" height="1154" loading="lazy" decoding="async"></a>
+<figcaption>Building case 0001, 형상 001·배치각 0°. 왼쪽의 파란 평면은 지면에서 45 m 높이이며, 오른쪽은 그 평면의 공기와 건물 위치다. 밝은 칸은 비교에 사용하는 공기 영역, 짙은 칸은 건물 또는 경계다. 바람은 그림 왼쪽에서 오른쪽, CFD 좌표의 +y 방향으로 들어온다. 가로축은 CFD y, 세로축은 CFD x 이며 단위는 m 다. 보관된 학습·평가 자료의 사례로, A–D는 <a href="validation.html#building">같은 단면의 CFD·AI 비교</a>에서도 같은 위치를 가리킨다. <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/building-0001-45m.json">그림 조건</a> · <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/building-0001-45m.npz">원자료</a> · <a href="assets/case-evidence/building-0001-45m-geometry.svg" target="_blank" rel="noopener">SVG</a></figcaption>
 </figure>
 
-<p>case 별 CFD 결과 그림에서 pressure 와 velocity 를 모두 표시하는 최고 높이까지 단면을 남긴다. 그보다 높은 건물이 있으면 마지막 건물 단면까지 포함한다. 각 단면의 격자 간격은 그대로 유지한다.</p>
+<p>기준 유입 풍속 26 m/s는 지상 0–10 m의 유입 경계에 적용한 값이다. 그보다 높은 유입 경계의 풍속은 높이에 따라 커지며, 건물 주변의 실제 속력은 형상과 위치에 따라 달라진다. 모델에는 형상과 함께 단면의 높이와 기준 유입 풍속을 전달한다. <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/building-inlet.json">유입 풍속 조건</a></p>
+<p>전체 높이의 CFD 결과를 보관하고, 학습에는 건물과 주변 흐름을 포함하는 높이까지 단면을 모아 사용한다. case 별 CFD 결과 그림에서 pressure 와 velocity 를 모두 표시하는 최고 높이까지 단면을 남긴다. 그보다 높은 건물이 있으면 마지막 건물 단면까지 포함한다. 각 단면의 격자 간격은 그대로 유지한다.</p>
 <p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#building">높이 선택 기준과 저장 구성</a> · <a href="runbook.html#building-regen">데이터 준비 절차</a></p>
 <h2 id="nasal-physical-h5">비강 physical — 통로를 가로지르는 단면<a class="headerlink" href="#nasal-physical-h5" title="이 절 링크">#</a></h2>
 <p>비강은 휘고 갈라지는 통로다. 한 방향의 평면만 반복해서 자르면 위치에 따라 통로를 비스듬하게 읽게 된다. 비강 안에서 구한 harmonic potential 의 등위면을 사용하면, 입구부터 출구까지 같은 기준으로 단면을 배치할 수 있다.</p>

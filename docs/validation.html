@@ -103,7 +103,7 @@ body.collapsed main{padding-left:3.2rem}
 <div class="layout">
 <nav id="sidebar">
   <div class="brand">aicfd</div>
-  <div class="brand-sub">CFD 예측 모델 기술 문서</div>
+  <div class="brand-sub">AI-CFD 설명 위키</div>
   <div id="pagenav"><a class="" href="../index.html">개요</a>
 <a class="" href="metrics.html">Metric</a>
 <a class="" href="preprocessing.html">전처리</a>
@@ -111,15 +111,21 @@ body.collapsed main{padding-left:3.2rem}
 <a class="" href="design-notes.html">설계 근거</a>
 <a class="" href="runbook.html">운영 절차</a>
 <a class="" href="troubleshooting.html">장비 이슈</a>
-<a class="cur" href="#">실측</a>
+<a class="cur" href="#">검증</a>
 <a class="" href="history.html">이력</a></div>
   <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">검증 결과 읽기</a>
-<a class="toc-l2" href="#fold-metrics" data-target="fold-metrics">Indoor — 5개 fold 의 평가 결과</a>
-<a class="toc-l2" href="#overshoot" data-target="overshoot">입력 데이터 — 원본 CFD 값 확인</a>
-<a class="toc-l3" href="#mask-aa" data-target="mask-aa">fluid 경계 — 평균에 포함하는 값</a>
+<a class="toc-l2" href="#building" data-target="building">Building — 건물 앞뒤의 압력과 바람 읽기</a>
 <a class="toc-l2" href="#error-energy" data-target="error-energy">Indoor — 평균 오차와 차이가 큰 위치</a>
 <a class="toc-l2" href="#wss-prediction" data-target="wss-prediction">WSS — 같은 벽면의 CFD 와 예측</a>
 <a class="toc-l2" href="#application-results" data-target="application-results">Airvue — 원본과 변경안에서 결과 읽기</a>
+<a class="toc-l3" href="#airvue-open-case" data-target="airvue-open-case">1. 비교할 원본과 저장안 열기</a>
+<a class="toc-l3" href="#airvue-breathing-condition" data-target="airvue-breathing-condition">2. 흡기 9.8 L/min으로 조건 맞추기</a>
+<a class="toc-l3" href="#airvue-read-speed" data-target="airvue-read-speed">3. 같은 색 범례로 빠른 통로 찾기</a>
+<a class="toc-l3" href="#airvue-read-pressure" data-target="airvue-read-pressure">4. 단면의 압력과 전체 압력강하 읽기</a>
+<a class="toc-l3" href="#airvue-read-wss" data-target="airvue-read-wss">5. 전체 벽에서 WSS가 큰 곳 찾기</a>
+<a class="toc-l2" href="#fold-metrics" data-target="fold-metrics">Indoor — 5개 fold 의 평가 결과</a>
+<a class="toc-l2" href="#overshoot" data-target="overshoot">입력 데이터 — 원본 CFD 값 확인</a>
+<a class="toc-l3" href="#mask-aa" data-target="mask-aa">fluid 경계 — 평균에 포함하는 값</a>
 <a class="toc-l2" href="#batch-independence" data-target="batch-independence">지표 집계 — sample 마다 같은 비중으로 평가하기</a>
 <a class="toc-l2" href="#wss-robustness" data-target="wss-robustness">WSS — 극단값에 덜 민감한 대표값</a>
 <a class="toc-l2" href="#wss-exponent" data-target="wss-exponent">WSS — 유속에 따른 증가율</a>
@@ -128,8 +134,102 @@ body.collapsed main{padding-left:3.2rem}
 </nav>
 <main>
 <h1 id="_1">검증 결과 읽기<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
-<p class="lead">AI 예측이 CFD 와 얼마나 다른지, 그 차이가 어디에 모이는지 실제 실내 단면과 비강 벽면에서 확인한다. Airvue 화면에서는 같은 유량에서 형상을 바꿨을 때 속력·pressure·WSS 가 어떻게 달라지는지 읽는다.</p>
-<p class="key-result">원본 CFD 와 학습 표본의 대응을 확인하고, 지표 계산의 일관성을 검증한 뒤 모델의 예측 오차를 읽는다. 제품 화면에서는 원본 형상과 변경안의 예측 차이를 읽는다.</p>
+<p class="lead">건물 주변의 바람, 실내 온도, 비강 벽면의 힘을 실제 사례에서 읽어 본다. CFD와 AI 예측을 같은 위치에서 비교하고, Airvue에서는 같은 양의 공기를 들이마실 때 원본 형상과 변경안의 결과가 어떻게 달라지는지 살펴본다.</p>
+<p class="key-result">먼저 형상과 조건을 확인하고, 공통 색 범례에서 잘 맞는 위치와 차이가 큰 위치를 찾아본다. 그 뒤 평균 오차와 전체 통계를 함께 읽으면, 한 위치에서 본 변화가 전체 결과에서 어떤 의미인지 알 수 있다.</p>
+
+<h2 id="building">Building — 건물 앞뒤의 압력과 바람 읽기<a class="headerlink" href="#building" title="이 절 링크">#</a></h2>
+<p>아래는 Building case 0001의 지상 45 m 단면이다. 보관된 학습 모델과 그 모델의 test 데이터를 짝지어, 같은 위치의 압력과 속력을 비교한다. <a href="preprocessing.html#case-building-0001-section">건물 형상과 단면 그림</a>의 A–D를 여기서 다시 읽을 수 있다.</p>
+<p>그림의 기준 유입 풍속 26 m/s는 지상 0–10 m 유입 경계의 조건이다. 건물을 지난 공기의 속력은 위치마다 달라진다. 속력은 세 방향의 속도 성분에서 구한 크기로, 공기가 얼마나 빠르게 움직이는지를 나타낸다. 오른쪽의 절대오차는 같은 위치의 AI 예측값과 CFD 값이 얼마나 다른지 나타내며, 0이면 두 값이 같다.</p>
+<figure class="wiki-figure" id="case-building-0001-comparison">
+<a class="image-link" href="assets/case-evidence/building-0001-45m-comparison.png" target="_blank" rel="noopener"><img src="assets/case-evidence/building-0001-45m-comparison.png" alt="Building case 0001의 지상 45 m 단면에서 위쪽 행은 압력, 아래쪽 행은 속력을 비교한다. 왼쪽부터 CFD, AI 예측, 같은 위치의 절대오차이며, 압력의 A와 B 및 속력의 C와 D를 표시했다." width="2247" height="1844" loading="lazy" decoding="async"></a>
+<figcaption>위쪽 행은 압력, 아래쪽 행은 속력이다. 각 행의 CFD 와 AI 는 같은 위치·공기 영역·색 범위를 사용한다. 압력은 계산 기준보다 높으면 양수, 낮으면 음수이며 공통 범위는 −900–900 Pa다. 속력의 공통 범위는 0–52 m/s다. 절대오차는 별도 범례로 읽는다. 표시 범위는 압력 0–300 Pa, 속력 0–25 m/s이며, 끝의 삼각형은 이보다 큰 오차도 끝색으로 표시한다는 뜻이다. 밝은 회색은 건물 또는 경계 칸이다. <a href="assets/case-evidence/building-0001-45m-comparison.svg" target="_blank" rel="noopener">SVG</a></figcaption>
+</figure>
+<div class="tw"><table>
+<thead><tr><th>위치</th><th>CFD → AI</th><th>그림에서 읽는 차이</th></tr></thead>
+<tbody>
+<tr><td>A · 바람을 받는 쪽</td><td>445 → 455 Pa</td><td>바람이 닿는 쪽의 높은 압력이 비슷하게 나타난다.</td></tr>
+<tr><td>B · 그림 위쪽 건물 뒤</td><td>−465 → −183 Pa</td><td>CFD 의 국소적인 낮은 압력이 AI 에서는 약하게 나타난다.</td></tr>
+<tr><td>C · 건물 사이에서 뒤로 이어지는 흐름</td><td>20.9 → 2.8 m/s</td><td>CFD 에서 주변보다 빠른 띠 모양의 흐름이 AI 에서는 흐려진다.</td></tr>
+<tr><td>D · 건물 바로 뒤의 저속부</td><td>4.8 → 4.0 m/s</td><td>건물 뒤에서 바람이 느려지는 영역은 두 결과에서 비슷하게 나타난다.</td></tr>
+</tbody>
+</table></div>
+<p>이 단면의 공기 칸 321,292개에서 평균 절대오차(MAE)는 압력 <strong>53.1 Pa</strong>, 속력 <strong>3.86 m/s</strong>다. 오차는 그림의 표시 상한을 적용하기 전 값으로 계산했다. A–D는 이 단면 안의 개별 위치이므로, 표의 값과 전체 평균을 함께 보면 잘 맞는 부분과 차이가 큰 부분을 구분할 수 있다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/building-0001-45m.json">그림과 평가 조건</a> · <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/building-0001-45m-samples.csv">A–D의 좌표와 원수치</a> · <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/building-0001-45m.npz">CFD·예측·오차 원자료</a></p>
+
+<h2 id="error-energy">Indoor — 평균 오차와 차이가 큰 위치<a class="headerlink" href="#error-energy" title="Permanent link">#</a></h2>
+<p>아래 그림은 case 0003의 높이 1 m 단면이다. 왼쪽은 CFD, 가운데는 이 case 를 test 에 배정한 fold 03 모델의 예측, 오른쪽은 같은 위치의 절대오차다. 위쪽 행은 velocity magnitude, 아래쪽 행은 temperature 를 보여 준다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/indoor-0003-cfd-ai.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/indoor-0003-cfd-ai.png" alt="실내 case 0003의 높이 1 m 단면에서 CFD, fold 03 AI 예측, 절대오차를 비교한 그림. 위는 속력, 아래는 온도이며 회색은 fluid mask 밖이다." loading="lazy"></a><figcaption class="caption">속력의 차이는 중앙의 빠른 흐름 주변에 모이고, 온도의 차이는 오른쪽 구조물 경계에서 크게 나타난다. CFD 와 예측은 같은 위치·mask·색 범위를 사용한다. · <a href="assets/case-evidence/indoor-0003-cfd-ai.svg" target="_blank" rel="noopener">SVG</a></figcaption></figure>
+<div class="tw"><table><thead><tr><th>이 단면의 평가 대상</th><th>평균 절대오차</th><th>최대 절대오차</th></tr></thead><tbody>
+<tr><td>velocity magnitude</td><td>0.08635 m/s</td><td>1.09440 m/s</td></tr>
+<tr><td>temperature</td><td>0.41405 °C</td><td>21.18235 °C</td></tr>
+</tbody></table></div>
+<p>온도는 fluid 영역에서 평균 0.41405 °C 차이가 나지만, 가장 큰 차이는 21.18235 °C 다. 평균과 오차 그림을 함께 읽으면 오차가 넓게 퍼져 있는지, 일부 위치에 집중되어 있는지 알 수 있다. 이 표는 case 0003의 높이 1 m 단면을 요약한다. <a href="#fold-metrics">5개 fold의 성능표</a>는 각 fold의 test 단면을 집계한 결과다.</p>
+<details><summary>그림의 색 범위와 계산 조건</summary>
+<p>모델이 출력한 256 × 256 grid 에서 방의 단면 영역을 표시한다. 오차는 색 범위에 맞춰 표시하기 전의 원래 값으로 계산하며, fluid mask 안의 29,190개 위치를 사용한다.</p>
+<div class="tw"><table><thead><tr><th>그림</th><th>CFD·예측 공통 범위</th><th>절대오차 범위</th><th>원자료에서 확인할 값</th></tr></thead><tbody>
+<tr><td>velocity magnitude</td><td>0–2.7 m/s</td><td>0–1 m/s</td><td>CFD 최댓값 2.31879 m/s, 예측 최댓값 1.31121 m/s</td></tr>
+<tr><td>temperature</td><td>22–37 °C</td><td>0–20 °C</td><td>CFD 최댓값 50.89727 °C, 예측 최댓값 37.19689 °C</td></tr>
+</tbody></table></div>
+<p>범례 끝의 삼각형은 표시 범위 밖 값에 쓰는 색을 가리킨다. 속력의 절대오차는 두 velocity 벡터의 크기 차이이며, 방향까지 비교하는 벡터 오차는 별도 지표다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/indoor_grid_eval.npz">CFD·예측·mask 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#plots">비교 그림의 모델과 계산 조건</a></p>
+</details>
+<p class="evidence"><a href="history.html#legacy-error-energy">오차 집중도를 분석한 이전 실험</a> · <a href="metrics.html#interpretation">지표를 읽는 기준</a></p>
+<h2 id="wss-prediction">WSS — 같은 벽면의 CFD 와 예측<a class="headerlink" href="#wss-prediction" title="Permanent link">#</a></h2>
+<p>WSS 는 공기가 기도 벽에 가하는 접선 방향의 단위 면적당 힘이다. 아래 그림은 비강 case 0081, 형상 009의 흡기 9.8 L/min 조건에서 같은 벽면의 CFD 와 AI 예측을 비교한다. 학습에 사용하지 않은 형상을 평가한 test 결과다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/mesh-0081-wss.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/mesh-0081-wss.png" alt="비강 case 0081의 같은 벽면 mesh에서 CFD WSS, AI 예측 WSS, 절대오차를 같은 시점으로 비교한 그림. 단위는 N/m²다." loading="lazy"></a><figcaption class="caption">CFD 와 AI 예측 모두 그림 오른쪽 끝의 WSS 가 크다. 왼쪽 아래의 높은 WSS 는 AI 예측에서 약하게 나타나며, 오른쪽 절대오차 그림에서 그 위치를 확인할 수 있다. · <a href="assets/case-evidence/mesh-0081-wss.svg" target="_blank" rel="noopener">SVG</a></figcaption></figure>
+<p>벽면 전체의 면적가중 MAE 는 <strong>0.01558 N/m²</strong>다. 각 vertex 에 주변 삼각형의 면적을 나누어 주고, 그 면적으로 오차를 가중한다. 화면에서 보이는 면의 분포와 함께 벽면 전체의 수치를 읽는다.</p>
+<details><summary>벽면 색 표시와 전체 오차의 계산 범위</summary>
+<p>CFD 와 예측은 0–0.25 N/m², 절대오차는 0–0.20 N/m² 범례를 사용한다. 각 삼각형의 색은 세 vertex 값의 평균이다. 전체 오차에는 화면 뒤에 가려진 벽면도 포함한다.</p>
+<p>범례 범위를 벗어난 값은 범례 끝의 색으로 표시한다. 오차 계산에는 표시 전의 원래 예측값을 사용하며, 벽면 전체에서 가장 큰 절대오차는 0.23088 N/m² 다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/wss_0081.npz">벽면·CFD·예측 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#wss">평가 조건과 면적가중 오차 계산</a></p>
+</details>
+
+<h2 id="application-results">Airvue — 원본과 변경안에서 결과 읽기<a class="headerlink" href="#application-results" title="Permanent link">#</a></h2>
+<p>같은 양의 공기를 들이마실 때, 코 모양의 변화가 공기의 속력·압력·벽에 작용하는 힘에 어떻게 나타나는지 Airvue에서 읽어 보자. 아래는 <strong>geo03</strong>의 CT 원본과 저장안 <strong>고윤정 스타일</strong>에 대한 AI 예측이다. 케이스를 열고 호흡 조건을 맞춘 뒤, 속력 → 압력 → WSS 순서로 같은 사례를 살펴본다.</p>
+
+<h3 id="airvue-open-case">1. 비교할 원본과 저장안 열기</h3>
+<p>케이스 목록에서 <strong>geo03</strong>을 검색하고 <strong>원본 · 저장안 보기</strong>를 펼친다. <strong>원본</strong> 카드를 열고 편집 화면의 <strong>원본 결과 보기</strong>로 이동한다. 아래 그림의 다른 테두리는 이후 원본과 비교할 저장안을 가리킨다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-01-case-select.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-01-case-select.png" alt="geo03 검색창, 원본 · 저장안 보기, CT 원본 카드와 비교할 고윤정 스타일 저장안 카드를 표시한 Airvue 케이스 선택 화면." loading="lazy" width="1504" height="835"></a><figcaption class="caption">케이스 번호로 찾은 뒤 원본에서 시작한다. 같은 케이스에 저장된 변경안은 결과 화면 상단에서 선택해 원본과 나란히 볼 수 있다.</figcaption></figure>
+
+<h3 id="airvue-breathing-condition">2. 흡기 9.8 L/min으로 조건 맞추기</h3>
+<p>원본 결과 화면 오른쪽 위에서 <strong>흡기 9.8 L/min</strong>을 선택한다. 분당 약 9.8 L에 해당하는 공기가 코 안으로 들어오는 조건이다. 아래의 단면 막대는 콧구멍에서 목으로 이어지는 비인두 사이에서 볼 위치를 바꾼다. 이 사례에서는 콧구멍 쪽의 <strong>19 / 110번 단면</strong>을 선택했다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-02-breathing-condition.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-02-breathing-condition.png" alt="원본 결과 화면의 흡기 9.8 L/min 선택 버튼, 0–2.0 m/s 속력 범례와 19 / 110번 단면 조절 위치를 표시한 그림." loading="lazy" width="1462" height="937"></a><figcaption class="caption">위쪽에서 호흡 방향과 유량을, 아래쪽에서 단면 위치를 고른다. 이 조건에서 속력의 색 범위는 0–2.0 m/s다. 다음 세 화면에서도 흡기 9.8 L/min을 유지한다.</figcaption></figure>
+<details><summary>흡기 19.6 L/min을 고른 원본 화면도 보기</summary>
+<p>같은 원본에서 흡기 19.6 L/min을 선택한 화면이다. 속력 범례가 0–4 m/s로 바뀌므로 색을 읽을 때는 선택한 유량과 범례를 함께 본다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-flow-condition.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-flow-condition.png" alt="Airvue geo03 원본 결과에서 흡기 19.6 L/min을 선택한 실제 화면. 상단에 유량 선택, 중앙에 속력 단면, 하단에 좌우 유량과 압력강하가 표시된다." loading="lazy"></a><figcaption class="caption">유량을 바꿔 보는 원본 화면. 아래 형상 비교는 두 형상 모두 흡기 9.8 L/min 조건이다.</figcaption></figure>
+</details>
+
+<h3 id="airvue-read-speed">3. 같은 색 범례로 빠른 통로 찾기</h3>
+<p>상단에서 <strong>고윤정 스타일</strong>을 선택하면 왼쪽에 원본, 오른쪽에 변경안이 나타난다. <strong>유속</strong> 탭의 색은 공기가 움직이는 빠르기인 속력을 나타낸다. 두 화면은 0–2.0 m/s의 공통 범례를 쓰므로 노랑·빨강으로 표시된 빠른 구역의 모양과 위치를 비교할 수 있다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-03-speed-reading.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-03-speed-reading.png" alt="흡기 9.8 L/min에서 원본과 변경안 각각의 19번 단면을 0–2.0 m/s 공통 범례로 비교한 화면. 각 화면의 왼쪽 통로에서 빠른 구역을 점선으로 표시했다." loading="lazy" width="1462" height="1046"></a><figcaption class="caption">점선은 각 화면의 왼쪽 통로에 있는 빠른 구역을 가리킨다. 변경안에서는 이 구역의 모양과 위치가 달라진다. 두 그림은 <strong>각 형상에서 정한 19번 단면</strong>이며, 단면의 공간 위치와 모양도 해당 형상을 따른다.</figcaption></figure>
+
+<h3 id="airvue-read-pressure">4. 단면의 압력과 전체 압력강하 읽기</h3>
+<p><strong>압력</strong> 탭을 누르면 같은 호흡 조건에서 각 형상의 19번 단면에 압력이 표시된다. 공통 범례는 <strong>−15–0 Pa</strong>다. 파랑 쪽은 압력이 더 낮고, 주황·빨강 쪽은 기준 압력인 0 Pa에 더 가깝다. 두 형상의 점선 안이 모두 주황 계열로 보여도, 콧구멍부터 비인두까지의 압력 차이는 아래 <strong>압력 강하</strong> 카드에서 따로 읽는다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-04-pressure-reading.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-04-pressure-reading.png" alt="각 형상의 19번 단면에 압력을 표시하고 하단의 압력 강하 카드를 강조한 화면. 공통 범례는 −15–0 Pa이며 압력강하는 원본 5.40 Pa, 변경안 5.66 Pa, 차이 +0.27 Pa로 표시된다." loading="lazy" width="1462" height="1518"></a><figcaption class="caption">단면의 색은 그 위치의 압력이다. 압력강하 카드는 콧구멍 쪽과 비인두 쪽의 평균 압력 차이를 보여 준다. 원본 <strong>5.40 Pa</strong>에서 변경안 <strong>5.66 Pa</strong>로 증가했으며, 차이 <strong>+0.27 Pa</strong>는 반올림 전 값에서 계산한 결과다.</figcaption></figure>
+<p><strong>흡기 중 압력강하 = 콧구멍 쪽 평균 압력 − 비인두 쪽 평균 압력</strong>이다. 각 위치의 압력은 단면의 넓이를 반영해 평균한다. 이 값은 들숨이 지나가는 두 위치 사이에서 압력이 얼마나 낮아졌는지 나타낸다.</p>
+<div class="tw"><table><thead><tr><th>아래 카드에서 읽는 값</th><th>원본</th><th>변경안</th><th>이 사례의 변화</th></tr></thead><tbody>
+<tr><td>좌·우 유량 비율</td><td>48.7% · 51.3%</td><td>49.3% · 50.7%</td><td>두 통로로 나뉘는 유량의 비율이 서로 가까워진다.</td></tr>
+<tr><td>압력강하</td><td>5.40 Pa</td><td>5.66 Pa</td><td>같은 흡기 유량에서 압력 차이가 약 0.27 Pa 커진다.</td></tr>
+</tbody></table></div>
+<details><summary>압력강하와 차이의 소수점 표시</summary>
+<p>반올림 전 압력강하는 원본 약 5.396013 Pa, 변경안 약 5.662861 Pa이며 차이는 약 0.266848 Pa다. 각각을 소수 둘째 자리로 반올림해 화면에 5.40 Pa, 5.66 Pa, +0.27 Pa로 표시한다.</p>
+</details>
+
+<h3 id="airvue-read-wss">5. 전체 벽에서 WSS가 큰 곳 찾기</h3>
+<p><strong>WSS</strong> 탭은 비강 벽 전체에서 공기가 벽을 따라 미는 힘을 단위 면적당 보여 준다. 단위는 <strong>N/m²</strong>이며, 따뜻한 색일수록 벽면 전단응력(WSS)이 크다. 이 화면에서는 두 형상이 <strong>0.00–0.12 N/m²</strong>로 표시된 공통 범례를 쓴다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-05-wss-reading.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-05-wss-reading.png" alt="흡기 9.8 L/min에서 비강 전체 벽의 WSS를 비교한 화면. 원본과 변경안의 아래쪽 연결부, 0.00–0.12 N/m² 공통 범례와 99 백분위까지 색 범위 설정을 표시했다." loading="lazy" width="1462" height="1054"></a><figcaption class="caption">점선으로 표시한 아래쪽 연결부는 원본에서 더 따뜻한 색으로 보인다. WSS 탭은 <strong>전체 벽면</strong>을 보여 주며, 현재 시점에서 가려진 벽도 전체 벽의 수치에 포함된다.</figcaption></figure>
+<p>아래의 <strong>99 백분위까지</strong> 설정은 벽의 표면점인 정점마다 WSS를 한 값씩 세어, 작은 값부터 나열했을 때 약 99% 지점의 값(<strong>p99</strong>)으로 색 범위를 정한다. 정점 하나하나를 같은 비중으로 세는 통계다. 전체 벽의 p99는 원본 <strong>0.111 N/m²</strong>, 변경안 <strong>0.124 N/m²</strong>다. 두 값 중 큰 값을 공통 상한으로 사용하며, 화면에서는 소수 둘째 자리로 줄여 <strong>0.12</strong>로 표시한다.</p>
+<p>이 사례에서는 표시한 연결부가 더 낮은 WSS의 색으로 바뀌는 모습과 전체 벽의 p99가 커지는 결과가 함께 나타난다. 한 위치의 변화는 그 위치의 색으로, 전체 벽에서 높은 WSS 값의 수준은 p99로 읽는다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/airvue-geo03-numbers.csv">유량·압력·WSS 원수치</a> · <a href="https://github.com/englink-dev/aicfd/blob/038be54282344e1761198eee5882f19cb54b5365/docs/evidence/wiki-case-20261202/engineer/data/airvue-geo03-repro.json">화면의 조건과 수치 범위</a></p>
+
+<details><summary>주석 없는 속력·압력·WSS 전체 화면</summary>
+<p>아래는 같은 geo03 원본·변경안, 흡기 9.8 L/min의 원본 캡처다. 화면 아래 카드의 전체 값과 다른 위치를 함께 확인할 수 있다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-speed.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-speed.png" alt="Airvue geo03 원본과 변경안의 흡기 9.8 L/min 속력 결과. 각 형상의 19번 단면을 0–2 m/s 공통 범례로 표시하고 아래에 좌우 유량과 압력강하 카드를 보여 준다." loading="lazy"></a><figcaption class="caption">속력 원본 화면. 원본과 변경안의 각 19번 단면에서 빠른 통로의 분포를 비교한다.</figcaption></figure>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-pressure.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-pressure.png" alt="Airvue geo03 원본과 변경안 각각의 19번 단면 압력을 −15–0 Pa 공통 범례로 표시한 원본 화면. 하단에 각 형상의 압력강하가 표시된다." loading="lazy"></a><figcaption class="caption">압력 원본 화면. 단면의 압력 분포와 두 위치 사이의 압력강하를 함께 읽는다.</figcaption></figure>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-wss.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-wss.png" alt="Airvue geo03 원본과 변경안의 전체 기도 벽면에 WSS를 표시한 원본 화면. 공통 범례는 0–0.12 N/m²이고 색 범위는 99 백분위까지로 선택되어 있다." loading="lazy"></a><figcaption class="caption">WSS 원본 화면. 붉은 부위는 벽면 전단응력이 큰 위치다.</figcaption></figure>
+</details>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/airvue.json">화면의 조건·표시값·모델 정보</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/metadata.json">캡처별 출처</a> · <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/README.md#L44-L70">Airvue 결과 화면 설명</a></p>
+
 <h2 id="fold-metrics">Indoor — 5개 fold 의 평가 결과<a class="headerlink" href="#fold-metrics" title="Permanent link">#</a></h2>
 <p>실내 기류와 온도의 예측 오차는 CFD 결과와 같은 위치에서 비교한다. 아래 표는 aicfd-grid-indoor-physical 을 21개 case 로 학습·검증·평가한 결과다. case 를 나누는 다섯 가지 분할 구성으로 각각 학습했으며, 이 다섯 fold 의 test 지표를 산술평균했다. 학습 데이터는 원본 CFD cell 에서 값을 읽는 방식으로 만든다.</p>
 <div class="tw"><table><thead><tr><th>평가 대상</th><th>MAE</th><th>RMSE</th><th>R²</th></tr></thead><tbody>
@@ -159,53 +259,6 @@ body.collapsed main{padding-left:3.2rem}
 <h3 id="mask-aa">fluid 경계 — 평균에 포함하는 값<a class="headerlink" href="#mask-aa" title="Permanent link">#</a></h3>
 <p>실내 단면은 원본 CFD cell 을 기준으로 공기가 있는 위치와 벽·외부 영역을 구분한다. 물리값의 평균과 예측 오차에는 공기가 있는 위치만 포함한다. 학습 정답과 예측에 같은 영역을 적용하므로, 두 값은 같은 공기 영역을 나타낸다.</p>
 <p><a href="preprocessing.html">전처리 설명</a>에서 원본 cell 과 mask 의 관계를 확인할 수 있다. 과거 반투명 mask 의 판정 기준을 비교한 수치는 <a href="history.html#legacy-mask-aa">이전 mask 실험</a>에 보존한다.</p>
-<h2 id="error-energy">Indoor — 평균 오차와 차이가 큰 위치<a class="headerlink" href="#error-energy" title="Permanent link">#</a></h2>
-<p>아래 그림은 case 0003의 높이 1 m 단면이다. 왼쪽은 CFD, 가운데는 이 case 를 test 에 배정한 fold 03 모델의 예측, 오른쪽은 같은 위치의 절대오차다. 위쪽 행은 velocity magnitude, 아래쪽 행은 temperature 를 보여 준다.</p>
-<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/indoor-0003-cfd-ai.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/indoor-0003-cfd-ai.png" alt="실내 case 0003의 높이 1 m 단면에서 CFD, fold 03 AI 예측, 절대오차를 비교한 그림. 위는 속력, 아래는 온도이며 회색은 fluid mask 밖이다." loading="lazy"></a><figcaption class="caption">속력의 차이는 중앙의 빠른 흐름 주변에 모이고, 온도의 차이는 오른쪽 구조물 경계에서 크게 나타난다. CFD 와 예측은 같은 위치·mask·색 범위를 사용한다. · <a href="assets/case-evidence/indoor-0003-cfd-ai.svg" target="_blank" rel="noopener">SVG</a></figcaption></figure>
-<div class="tw"><table><thead><tr><th>이 단면의 평가 대상</th><th>평균 절대오차</th><th>최대 절대오차</th></tr></thead><tbody>
-<tr><td>velocity magnitude</td><td>0.08635 m/s</td><td>1.09440 m/s</td></tr>
-<tr><td>temperature</td><td>0.41405 °C</td><td>21.18235 °C</td></tr>
-</tbody></table></div>
-<p>온도는 fluid 영역에서 평균 0.41405 °C 차이가 나지만, 가장 큰 차이는 21.18235 °C 다. 평균과 오차 그림을 함께 읽으면 오차가 넓게 퍼져 있는지, 일부 위치에 집중되어 있는지 알 수 있다. 이 표는 case 0003의 높이 1 m 단면을 요약한다. 앞의 성능표는 각 fold 의 test 단면을 집계한 결과다.</p>
-<details><summary>그림의 색 범위와 계산 조건</summary>
-<p>모델이 출력한 256 × 256 grid 에서 방의 단면 영역을 표시한다. 오차는 색 범위에 맞춰 표시하기 전의 원래 값으로 계산하며, fluid mask 안의 29,190개 위치를 사용한다.</p>
-<div class="tw"><table><thead><tr><th>그림</th><th>CFD·예측 공통 범위</th><th>절대오차 범위</th><th>원자료에서 확인할 값</th></tr></thead><tbody>
-<tr><td>velocity magnitude</td><td>0–2.7 m/s</td><td>0–1 m/s</td><td>CFD 최댓값 2.31879 m/s, 예측 최댓값 1.31121 m/s</td></tr>
-<tr><td>temperature</td><td>22–37 °C</td><td>0–20 °C</td><td>CFD 최댓값 50.89727 °C, 예측 최댓값 37.19689 °C</td></tr>
-</tbody></table></div>
-<p>범례 끝의 삼각형은 표시 범위 밖 값에 쓰는 색을 가리킨다. 속력의 절대오차는 두 velocity 벡터의 크기 차이이며, 방향까지 비교하는 벡터 오차는 별도 지표다.</p>
-<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/indoor_grid_eval.npz">CFD·예측·mask 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#plots">비교 그림의 모델과 계산 조건</a></p>
-</details>
-<p class="evidence"><a href="history.html#legacy-error-energy">오차 집중도를 분석한 이전 실험</a> · <a href="metrics.html#interpretation">지표를 읽는 기준</a></p>
-<h2 id="wss-prediction">WSS — 같은 벽면의 CFD 와 예측<a class="headerlink" href="#wss-prediction" title="Permanent link">#</a></h2>
-<p>WSS 는 공기가 기도 벽에 가하는 접선 방향의 단위 면적당 힘이다. 아래 그림은 비강 case 0081, 형상 009의 흡기 9.8 L/min 조건에서 같은 벽면의 CFD 와 AI 예측을 비교한다. 학습에 사용하지 않은 형상을 평가한 test 결과다.</p>
-<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/mesh-0081-wss.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/mesh-0081-wss.png" alt="비강 case 0081의 같은 벽면 mesh에서 CFD WSS, AI 예측 WSS, 절대오차를 같은 시점으로 비교한 그림. 단위는 N/m²다." loading="lazy"></a><figcaption class="caption">CFD 와 AI 예측 모두 그림 오른쪽 끝의 WSS 가 크다. 왼쪽 아래의 높은 WSS 는 AI 예측에서 약하게 나타나며, 오른쪽 절대오차 그림에서 그 위치를 확인할 수 있다. · <a href="assets/case-evidence/mesh-0081-wss.svg" target="_blank" rel="noopener">SVG</a></figcaption></figure>
-<p>벽면 전체의 면적가중 MAE 는 <strong>0.01558 N/m²</strong>다. 각 vertex 에 주변 삼각형의 면적을 나누어 주고, 그 면적으로 오차를 가중한다. 화면에서 보이는 면의 분포와 함께 벽면 전체의 수치를 읽는다.</p>
-<details><summary>벽면 색 표시와 전체 오차의 계산 범위</summary>
-<p>CFD 와 예측은 0–0.25 N/m², 절대오차는 0–0.20 N/m² 범례를 사용한다. 각 삼각형의 색은 세 vertex 값의 평균이다. 전체 오차에는 화면 뒤에 가려진 벽면도 포함한다.</p>
-<p>범례 범위를 벗어난 값은 범례 끝의 색으로 표시한다. 오차 계산에는 표시 전의 원래 예측값을 사용하며, 벽면 전체에서 가장 큰 절대오차는 0.23088 N/m² 다.</p>
-<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/wss_0081.npz">벽면·CFD·예측 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#wss">평가 조건과 면적가중 오차 계산</a></p>
-</details>
-
-<h2 id="application-results">Airvue — 원본과 변경안에서 결과 읽기<a class="headerlink" href="#application-results" title="Permanent link">#</a></h2>
-<p>Airvue 는 같은 유량에서 원본 기도와 변경한 기도의 AI 예측을 나란히 보여 준다. 단면의 색으로 속력과 pressure 분포를 보고, 벽면의 색으로 WSS 를 읽는다. 아래 geo03 예시의 좌우 화면은 각각 원본과 변경안이다.</p>
-<details><summary>유량 조건을 선택하는 실제 화면</summary>
-<p>상단에서 흡기·호기와 유량을 고르고, 유속·압력·WSS 탭으로 표시할 물리량을 바꾼다. 이 화면은 원본 형상에서 흡기 19.6 L/min 을 선택한 상태다. 아래 카드에는 예측한 흐름에서 계산한 좌우 유량과 압력강하가 표시된다.</p>
-<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-flow-condition.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-flow-condition.png" alt="Airvue geo03 원본 결과에서 흡기 19.6 L/min을 선택한 실제 화면. 상단에 유량 선택, 중앙에 속력 단면, 하단에 좌우 유량과 압력강하가 표시된다." loading="lazy"></a><figcaption class="caption">원본 형상의 조건 선택 화면. 속력 범례는 0–4 m/s 이며, 단면 이동 막대로 기도 안의 위치를 바꿔 볼 수 있다.</figcaption></figure>
-</details>
-<p>형상 비교에는 원본과 변경안 모두 <strong>흡기 9.8 L/min</strong>을 사용한다. 같은 시점과 색 범위로 두 결과를 놓으면, 형상이 달라진 곳의 분포 차이를 직접 볼 수 있다.</p>
-<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-speed.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-speed.png" alt="Airvue geo03 원본과 변경안의 흡기 9.8 L/min 속력 결과를 좌우에 표시한 실제 화면. 양쪽은 같은 시점과 0–2 m/s 범례를 공유한다." loading="lazy"></a><figcaption class="caption">원본과 변경안의 19번째 단면에서 속력 분포를 비교한다. 아래 카드는 좌우 유량 비율과 압력강하를 각 형상에 대해 보여 준다.</figcaption></figure>
-<div class="tw"><table><thead><tr><th>이 화면에서 읽는 값</th><th>원본</th><th>변경안</th><th>의미</th></tr></thead><tbody>
-<tr><td>좌·우 유량 비율</td><td>48.7% · 51.3%</td><td>49.3% · 50.7%</td><td>양쪽 기도로 나뉘는 유량의 비율</td></tr>
-<tr><td>압력강하</td><td>5.40 Pa</td><td>5.66 Pa</td><td>콧구멍 측과 비인두 측 pressure 의 차이</td></tr>
-</tbody></table></div>
-<p>이 예시에서는 좌우 유량 비율이 서로 가까워지고 압력강하는 증가한다. 형상 변경에 따른 차이를 각 지표로 읽은 결과다.</p>
-<details><summary>같은 형상의 pressure 와 WSS 화면</summary>
-<p>아래 두 화면도 같은 geo03 원본·변경안과 흡기 9.8 L/min 조건이다. pressure 는 기도 내부 단면을, WSS 는 기도 벽면을 보여 준다.</p>
-<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-pressure.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-pressure.png" alt="Airvue geo03 원본과 변경안의 같은 단면에 pressure를 표시한 실제 화면. 공통 범례는 −15–0 Pa이고 하단에 각 형상의 압력강하가 표시된다." loading="lazy"></a><figcaption class="caption">단면의 색은 해당 위치의 pressure 다. 아래 압력강하 카드는 콧구멍 측과 비인두 측의 차이를 Pa 로 보여 준다.</figcaption></figure><figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-wss.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-wss.png" alt="Airvue geo03 원본과 변경안의 기도 벽면에 WSS를 표시한 실제 화면. 공통 범례는 0–0.12 N/m²이고 색 범위는 99 백분위까지로 선택되어 있다." loading="lazy"></a><figcaption class="caption">벽면 WSS 는 N/m² 로 읽는다. 화면의 색 범위는 99 백분위까지로 설정되어 있으며, 표시된 상한은 0.12 N/m² 다. 붉은 부위는 WSS 가 큰 위치다.</figcaption></figure>
-</details>
-<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/airvue.json">화면의 조건·표시값·모델 정보</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/metadata.json">캡처별 출처</a> · <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/README.md#L44-L70">Airvue 결과 화면 설명</a></p>
-
 <h2 id="batch-independence">지표 집계 — sample 마다 같은 비중으로 평가하기<a class="headerlink" href="#batch-independence" title="Permanent link">#</a></h2>
 <p>지표는 sample 별로 먼저 계산한 뒤 평균한다. 단면 예측에서는 단면 한 장, 전체 case 예측에서는 case 하나가 평가 단위다. 여러 sample 을 한 번에 처리하더라도 각 sample 의 비중을 같게 유지하므로, 처리 묶음을 나누는 방식이 최종 지표에 영향을 주지 않는다.</p>
 <p class="evidence"><a href="metrics.html#aggregation">모델별 평가 단위</a> · <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-data-validation.md#aggregation">집계 식과 batch 불변성 검사</a></p>
