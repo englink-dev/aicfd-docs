@@ -102,7 +102,7 @@ body.collapsed main{padding-left:3.2rem}
 <div class="layout">
 <nav id="sidebar">
   <div class="brand">aicfd</div>
-  <div class="brand-sub">CFD 예측 모델 5종 문서</div>
+  <div class="brand-sub">CFD 예측 모델 기술 문서</div>
   <div id="pagenav"><a class="" href="../index.html">개요</a>
 <a class="" href="metrics.html">Metric</a>
 <a class="" href="preprocessing.html">전처리</a>
@@ -119,7 +119,7 @@ body.collapsed main{padding-left:3.2rem}
 <a class="toc-l3" href="#2-o1" data-target="2-o1">2. O(1) 분포 측정</a>
 <a class="toc-l3" href="#3-clip" data-target="3-clip">3. clip 임계값 결정</a>
 <a class="toc-l3" href="#4" data-target="4">4. 양자화 범위 재산정</a>
-<a class="toc-l3" href="#5-uint16" data-target="5-uint16">5. uint16 재생성</a>
+<a class="toc-l3" href="#5-uint16" data-target="5-uint16">5. uint16 압축과 학습 높이 선택</a>
 <a class="toc-l2" href="#retest" data-target="retest">재평가</a>
 <a class="toc-l2" href="#diagnosis" data-target="diagnosis">결과 진단</a></div>
 </nav>
@@ -132,17 +132,16 @@ body.collapsed main{padding-left:3.2rem}
   학습 상태 파일, 결과 csv 를 찾을 때는 일반 <code>grep</code> 이나 파이썬으로 따로 훑어야 한다.</li>
 </ul>
 <h2 id="building-regen">aicfd-grid-building-physical 데이터 재생성<a class="headerlink" href="#building-regen" title="Permanent link">#</a></h2>
-<p>양자화 범위를 실제 분포에 맞게 좁히는 작업이다. 현재 범위는 보간 안전장치가 없던 시절 기준이라 넉넉해서,
-범위를 좁히면 uint16 한 단계가 나타내는 물리값 간격이 작아져서 양자화 오차가 줄어든다. 순서를 지키지 않으면
-보간 아티팩트가 남은 분포에서 임계값을 정하게 되므로, 단계를 건너뛰지 않는다.</p>
+<p>보관된 1,392케이스로 학습하려면 OMV 의 <code>h5/uint16/gt_z_fluent</code> 를 로컬 <code>data/h5/uint16/gt_z_fluent</code> 에 준비한다.
+전체 높이 원본과 압축본의 경로는 <a href="preprocessing.html#building-physical-h5">데이터셋 설명</a>에 있다.</p>
+<p>아래에서 1 단계는 원본 H5 를 재생성할 때, 2–4 단계는 양자화 범위를 바꿀 때 쓴다. 현재 범위로 압축본을 만들려면
+<a href="#5-uint16">5 단계</a>를 진행한다.</p>
 <h3 id="1-fp32">1. fp32 재생성<a class="headerlink" href="#1-fp32" title="Permanent link">#</a></h3>
-<pre><code class="language-bash"># 전량 재생성하려면 완료 기록 파일부터 비운다
-rm -f &lt;데이터 경로&gt;/regen_done.txt
-python scripts/preprocess/preprocess.py
+<pre><code class="language-bash">python scripts/preprocess/preprocess.py
 </code></pre>
-<p>clip 임계값을 다시 잡으려면 잘리지 않은 fp32 가 있어야 해서 이 단계부터 시작한다.</p>
-<p>건너뛰기 판단은 <code>regen_done.txt</code>(완료된 케이스만 기록) 기준이다. 저장이 원자적이고 완료 기록 전에 죽은 케이스만
-다시 처리하므로, 중간에 끊겨도 다시 실행하면 이어서 진행되고 잃는 것이 없다.</p>
+<p>스크립트는 전처리 출력의 <code>h5/fp32/gt</code> 에 H5 를 저장하고, 그 상위 디렉터리의
+<code>regen_done.fluent.center.solid-union.txt</code> 에 저장을 마친 케이스를 기록한다. 중단 후 재실행하면 그 기록부터 이어간다.
+전량을 새로 만들 때는 기존 H5 와 완료 기록을 보관하고, 스크립트의 <code>H5_DST_DIR</code> 에 새 출력 위치를 지정한다.</p>
 <h3 id="2-o1">2. O(1) 분포 측정<a class="headerlink" href="#2-o1" title="Permanent link">#</a></h3>
 <p>clip 임계값은 데이터 분포를 기준으로 정한다. 그래서 임계값을 계산하기 전에, 보간 아티팩트가 분포의
 상단 꼬리를 왜곡하고 있지 않은지부터 확인한다. fluid 영역에서 필드별 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 값의 분포를 본다.
@@ -181,20 +180,22 @@ building 의 <span class="katex"><span class="katex-html" aria-hidden="true"><sp
 데이터가 작아 clip 과 저장 범위를 따로 둘 수 있어서다. building 에 그대로 옮겨 쓰는 숫자가 아니다.</p>
 <h3 id="4">4. 양자화 범위 재산정<a class="headerlink" href="#4" title="Permanent link">#</a></h3>
 <p>3 단계에서 정한 범위를 <code>clipper.py</code> 와 <code>compressor.py</code> 의 <code>MINMAX_DICT</code> 에 함께 넣는다.
-두 스크립트가 같은 dict 를 들고 있어 한쪽만 고치면 clip 과 양자화가 어긋난다.
+학습 loader 가 물리값을 같은 범위로 복원하도록 <code>src/utils/dataset.py</code> 의 <code>compute_dataset_maxima</code> 도 맞춘다.
 범위는 clip 을 지난 값의 실제 최소·최대를 감싸야 하고(solid=0 도 그 안에 들어간다),
 좁을수록 uint16 한 칸이 나타내는 물리량이 작아져 정밀도가 올라간다.</p>
 <div class="admonition warning">
 <p class="admonition-title">범위 변경은 재학습을 수반한다</p>
 <p>양자화 범위는 dequantization 계수라서, 바꾸면 기존 checkpoint 및 함께 얼려둔 설정과 호환되지 않는다.
-재전처리·재양자화·재학습이 모두 필요하다. 학습·평가 코드 자체는 물리 단위로 동작하므로 수정할 것이 없다.</p>
+새 양자화 범위로 저장한 학습용 H5 에서 정규화 통계를 다시 계산하고 학습한다.</p>
 </div>
-<h3 id="5-uint16">5. uint16 재생성<a class="headerlink" href="#5-uint16" title="Permanent link">#</a></h3>
-<pre><code class="language-bash">python scripts/preprocess/compressor.py     # 기존 uint16 을 지운 뒤 실행
+<h3 id="5-uint16">5. uint16 압축과 학습 높이 선택<a class="headerlink" href="#5-uint16" title="Permanent link">#</a></h3>
+<p>모듈 repo 에서 fp32 원본을 <code>data/h5/fp32/gt</code> 에 준비한다. 압축기는 <code>data/h5/uint16/gt</code> 에 이미 있는 파일을
+건너뛰므로 새 양자화 작업은 빈 출력 디렉터리에서 시작한다. 이어서 Fluent <code>4.case_data</code> 위치를 넘겨 학습용 높이를 선택한다.</p>
+<pre><code class="language-bash">python scripts/preprocess/compressor.py
+python scripts/preprocess/clip_z_by_geometry_presence.py --case-data-dir /path/to/4.case_data
 </code></pre>
-<p>제대로 됐는지 확인하려면 dequantization 해서 2 단계를 다시 측정한다. 포화 화소(<code>==0</code>, <code>==65535</code>)가
-거의 없어야 하고, 윈저화 표준편차가 안정적이어야 한다. 마지막으로 정규화 통계 캐시(<code>nondim_ref_*.npy</code>)를 지운다.
-그래야 다음 학습이 옛 데이터 기준 통계를 재사용하지 않고 새로 계산한다.</p>
+<p>두 번째 명령은 <code>data/h5/uint16/gt_z_fluent</code> 를 만든다. 케이스 수와 H5 의 실제 단면 높이를 확인한다.
+양자화 범위를 바꿨다면 dequantization 후 2 단계의 분포와 포화 화소 수를 다시 확인한다.</p>
 <h2 id="retest">재평가<a class="headerlink" href="#retest" title="Permanent link">#</a></h2>
 <p><code>retest.py</code> 는 얼려둔 <code>outputs/*/.hydra/config.yaml</code> 의 <code>test_metric_names</code> 를 읽어
 <code>evaluate_one_epoch</code> 에 위임한다. 지표 이름을 하드코딩하지 않으므로 기존 checkpoint 를 무효화하지 않는다.</p>

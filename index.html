@@ -102,7 +102,7 @@ body.collapsed main{padding-left:3.2rem}
 <div class="layout">
 <nav id="sidebar">
   <div class="brand">aicfd</div>
-  <div class="brand-sub">CFD 예측 모델 5종 문서</div>
+  <div class="brand-sub">CFD 예측 모델 기술 문서</div>
   <div id="pagenav"><a class="cur" href="#">개요</a>
 <a class="" href="docs/metrics.html">Metric</a>
 <a class="" href="docs/preprocessing.html">전처리</a>
@@ -137,13 +137,14 @@ body.collapsed main{padding-left:3.2rem}
 <a class="toc-l3" href="#aicfd-grid-indoor-physical" data-target="aicfd-grid-indoor-physical">aicfd-grid-indoor-physical</a>
 <a class="toc-l3" href="#aicfd-grid-building-rgb" data-target="aicfd-grid-building-rgb">aicfd-grid-building-rgb</a>
 <a class="toc-l3" href="#aicfd-grid-nasal-rgb" data-target="aicfd-grid-nasal-rgb">aicfd-grid-nasal-rgb</a>
+<a class="toc-l3" href="#aicfd-grid-nasal-physical" data-target="aicfd-grid-nasal-physical">aicfd-grid-nasal-physical</a>
 <a class="toc-l3" href="#aicfd-mesh-nasal-physical" data-target="aicfd-mesh-nasal-physical">aicfd-mesh-nasal-physical</a>
 <a class="toc-l2" href="#file-map" data-target="file-map">파일 지도</a></div>
 </nav>
 <main><h1 id="aicfd">aicfd<a class="headerlink" href="#aicfd" title="Permanent link">#</a></h1>
-<p>CFD 해석 결과를 신경망으로 예측하는 모델 <strong>5종</strong>의 기술 문서다. 건물 외부 유동, 사무실 실내 공조, 비강 기류를
+<p>CFD 해석 결과를 신경망으로 예측하는 모델 <strong>6종</strong>의 기술 문서다. 건물 외부 유동, 사무실 실내 공조, 비강 기류를
 각각 다루는데, 다루는 대상은 달라도 학습 골격은 하나를 같이 쓴다.</p>
-<p>모델마다 <strong>독립된 repo</strong> 로 관리하고 배포한다. 이 superproject 는 배포용이 아니라, 다섯을 나란히 두고
+<p>모델마다 <strong>독립된 repo</strong> 로 관리하고 배포한다. 이 superproject 는 여섯 repo 를 나란히 두고
 한자리에서 읽기 위한 것이다.</p>
 <h2 id="_1">어디부터 읽나<a class="headerlink" href="#_1" title="Permanent link">#</a></h2>
 <div class="tw"><table>
@@ -155,7 +156,7 @@ body.collapsed main{padding-left:3.2rem}
 </thead>
 <tbody>
 <tr>
-<td>5종이 무엇이 같고 무엇이 다른가</td>
+<td>모델마다 어떤 데이터를 예측하는가</td>
 <td>이 페이지의 <a href="#repo-matrix">모델 목록</a> · <a href="#shared-architecture">공통 아키텍처</a></td>
 </tr>
 <tr>
@@ -193,8 +194,8 @@ body.collapsed main{padding-left:3.2rem}
 <p>문서 전체가 아래 표기를 따른다. <strong>코드 식별자는 등폭체</strong>(<code>nondim</code>), 개념어는 일반 서체다.</p>
 <h3 id="_2">모델 이름<a class="headerlink" href="#_2" title="Permanent link">#</a></h3>
 <p>repo 이름을 그대로 쓰고 줄이지 않는다. 이름은 <code>aicfd-&lt;표현&gt;-&lt;대상&gt;-&lt;target&gt;</code> 순서다.
-세 자리 중 하나라도 빼면 이름이 겹친다. 비강을 다루는 repo 가 <code>aicfd-grid-nasal-rgb</code> 과
-<code>aicfd-mesh-nasal-physical</code> 둘이라서, 대상만으로는 어느 쪽인지 알 수 없다.</p>
+비강 유동은 <code>aicfd-grid-nasal-rgb</code> 와 <code>aicfd-grid-nasal-physical</code> 이 다룬다.
+<code>aicfd-mesh-nasal-physical</code> 은 비강 벽면의 물리량을 다룬다.</p>
 <p>대상이 target 보다 앞에 온다. 그래서 이름순으로 늘어놓으면 같은 대상을 다루는 repo 가 붙어 나온다.
 <code>aicfd-grid-building-physical</code> 바로 다음이 <code>aicfd-grid-building-rgb</code> 이고, 그 뒤에
 <code>aicfd-grid-indoor-physical</code> 이 온다.</p>
@@ -236,6 +237,11 @@ body.collapsed main{padding-left:3.2rem}
 <td>렌더 이미지 단면</td>
 </tr>
 <tr>
+<td><code>aicfd-grid-nasal-physical</code></td>
+<td>비강 유동</td>
+<td>물리량 단면</td>
+</tr>
+<tr>
 <td><code>aicfd-mesh-nasal-physical</code></td>
 <td>비강 표면</td>
 <td>vertex 별 표면 flux (현재 WSS)</td>
@@ -256,8 +262,8 @@ body.collapsed main{padding-left:3.2rem}
 <tr>
 <td>표현</td>
 <td><strong>grid</strong></td>
-<td>필드를 정규 격자 이미지 <code>(b,c,h,w)</code> 로 다룬다</td>
-<td>aicfd-grid-building-physical, aicfd-grid-indoor-physical, aicfd-grid-building-rgb, aicfd-grid-nasal-rgb</td>
+<td>단면을 픽셀 격자로 다룬다</td>
+<td>aicfd-grid-building-physical, aicfd-grid-indoor-physical, aicfd-grid-building-rgb, aicfd-grid-nasal-rgb, aicfd-grid-nasal-physical</td>
 </tr>
 <tr>
 <td></td>
@@ -269,7 +275,7 @@ body.collapsed main{padding-left:3.2rem}
 <td>target</td>
 <td><strong>물리량</strong></td>
 <td>예측 대상이 실제 물리 단위 값(m/s, Pa, °C, WSS)</td>
-<td>aicfd-grid-building-physical, aicfd-grid-indoor-physical, aicfd-mesh-nasal-physical</td>
+<td>aicfd-grid-building-physical, aicfd-grid-indoor-physical, aicfd-grid-nasal-physical, aicfd-mesh-nasal-physical</td>
 </tr>
 <tr>
 <td></td>
@@ -279,7 +285,7 @@ body.collapsed main{padding-left:3.2rem}
 </tr>
 </tbody>
 </table></div>
-<p>두 축의 교집합을 부를 때는 <strong>물리량-grid</strong>(aicfd-grid-building-physical, aicfd-grid-indoor-physical),
+<p>두 축의 교집합을 부를 때는 <strong>물리량-grid</strong>(aicfd-grid-building-physical, aicfd-grid-indoor-physical, aicfd-grid-nasal-physical),
 <strong>물리량-mesh</strong>(aicfd-mesh-nasal-physical), <strong>렌더-grid</strong>(aicfd-grid-building-rgb, aicfd-grid-nasal-rgb) 로 쓴다.</p>
 <div class="admonition note">
 <p class="admonition-title">'physical' 이라는 단어의 세 가지 쓰임</p>
@@ -312,7 +318,7 @@ body.collapsed main{padding-left:3.2rem}
 </tr>
 <tr>
 <td><strong>contour</strong></td>
-<td>한 z 단면의 필드 값 격자</td>
+<td>한 단면의 필드 값 격자</td>
 <td><code>contour</code>, <code>ContourDict</code></td>
 </tr>
 <tr>
@@ -332,12 +338,14 @@ body.collapsed main{padding-left:3.2rem}
 <th>aicfd-grid-indoor-physical</th>
 <th>aicfd-grid-building-rgb</th>
 <th>aicfd-grid-nasal-rgb</th>
+<th>aicfd-grid-nasal-physical</th>
 <th>aicfd-mesh-nasal-physical</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>표현</td>
+<td>grid</td>
 <td>grid</td>
 <td>grid</td>
 <td>grid</td>
@@ -350,12 +358,14 @@ body.collapsed main{padding-left:3.2rem}
 <td>물리량</td>
 <td>렌더 이미지</td>
 <td>렌더 이미지</td>
+<td>물리량</td>
 <td>물리량(WSS)</td>
 </tr>
 <tr>
 <td>예측 필드</td>
 <td>pressure, velocity, k</td>
 <td>velocity, temperature</td>
+<td>pressure, velocity</td>
 <td>pressure, velocity</td>
 <td>pressure, velocity</td>
 <td>wss (표면 flux 중 현재 구현분)</td>
@@ -366,6 +376,7 @@ body.collapsed main{padding-left:3.2rem}
 <td>Reg</td>
 <td>Reg, Reg3D, AE, EDM(2D/3D, Pixel/Latent), EDMwithReg</td>
 <td>Reg 2D·3D</td>
+<td>Reg3D</td>
 <td>DiffusionNet Reg</td>
 </tr>
 <tr>
@@ -375,6 +386,7 @@ body.collapsed main{padding-left:3.2rem}
 <td><code>[-1,1]</code></td>
 <td><code>[-1,1]</code></td>
 <td><code>nondim</code></td>
+<td><code>nondim</code></td>
 </tr>
 <tr>
 <td>metric 단위</td>
@@ -382,10 +394,12 @@ body.collapsed main{padding-left:3.2rem}
 <td>물리 단위</td>
 <td><code>[0,255]</code> 화소값</td>
 <td><code>[0,255]</code> 화소값</td>
+<td>물리 단위</td>
 <td>WSS 단위</td>
 </tr>
 <tr>
 <td>Collator</td>
+<td>있음</td>
 <td>있음</td>
 <td>있음</td>
 <td>있음</td>
@@ -398,12 +412,14 @@ body.collapsed main{padding-left:3.2rem}
 <td>센서 5점 온도·높이</td>
 <td>풍속·높이</td>
 <td>풍속·높이</td>
+<td>부호 있는 유량 라벨·퍼텐셜</td>
 <td>유속·단면적</td>
 </tr>
 <tr>
 <td>상태</td>
 <td>운용</td>
 <td>Reg 만 운용, AE/EDM 미배선</td>
+<td>운용</td>
 <td>운용</td>
 <td>운용</td>
 <td>운용</td>
@@ -417,9 +433,8 @@ body.collapsed main{padding-left:3.2rem}
 그쪽을 보면 된다.</p>
 <hr />
 <h2 id="shared-architecture">공통 아키텍처<a class="headerlink" href="#shared-architecture" title="Permanent link">#</a></h2>
-<p>여기서부터는 다섯 모델이 함께 쓰는 골격이다. 각 repo 가 따로 배포되기 때문에 이 골격은 공용 패키지가 아니라
-repo 마다 들어 있는 <strong>복사본</strong>이다. 그래서 한쪽을 고치면 나머지에도 같은 수정을 옮겨야 한다
-(패키지 디렉터리는 다섯 repo 모두 <code>aicfd/</code> 다).</p>
+<p>학습 루프와 기반 클래스의 골격을 각 repo 의 <code>src/</code> 에 둔다. 각 repo 가 따로 배포되므로 공통 코드 수정은
+해당 구현을 공유하는 repo 에도 옮긴다.</p>
 <h3 id="_5">학습 루프<a class="headerlink" href="#_5" title="Permanent link">#</a></h3>
 <pre><code>Workspace(fold 단위) → Trainer(epoch 단위) → finalize_fold
 </code></pre>
@@ -460,11 +475,12 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <p><code>Metric</code> 은 <code>{예측 필드: {지표 이름: [값]}}</code> 구조의 dict 서브클래스로, 배치 누적(<code>.sum</code>)·가중(<code>.mul</code>)·이름
 병합(<code>.extend</code>) 만 제공한다. 지표의 정의와 해석은 <a href="docs/metrics.html">Metric 문서</a> 에 있다.</p>
 <h3 id="shared-scope">공유 범위<a class="headerlink" href="#shared-scope" title="Permanent link">#</a></h3>
+<p>아래 표는 건물·실내 grid, 비강 RGB grid, 비강 mesh 구현을 비교한다.</p>
 <div class="tw"><table>
 <thead>
 <tr>
 <th>파일</th>
-<th>다섯 모델에서</th>
+<th>공유 범위</th>
 </tr>
 </thead>
 <tbody>
@@ -487,7 +503,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <h2 id="data-spaces">데이터 공간<a class="headerlink" href="#data-spaces" title="Permanent link">#</a></h2>
 <p>디스크에 저장된 값이 그대로 신경망에 들어가지는 않는다. 어느 모델이든 저장값을 크기가 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 인 학습 공간으로
 한 번 옮기고, 평가할 때 그 변환을 그대로 되돌린다. 변환은 전부 invertible affine 이라 되돌리는 데 오차가 없다.
-변환의 모양은 다섯 모델이 다르지 않다. <strong>그 affine 을 어떻게 정하느냐</strong>만 다르다.</p>
+모델마다 이 affine 변환의 계수를 정하는 방법이 다르다.</p>
 <h3 id="_9">공간 목록<a class="headerlink" href="#_9" title="Permanent link">#</a></h3>
 <div class="tw"><table>
 <thead>
@@ -503,7 +519,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <td><code>uint16</code></td>
 <td>h5 에 저장된 양자화 값</td>
 <td><code>(b, …, c)</code> 채널 마지막</td>
-<td>전부</td>
+<td>물리량-grid 의 양자화 필드</td>
 </tr>
 <tr>
 <td><code>physical</code></td>
@@ -515,7 +531,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <td><code>nondim</code></td>
 <td>학습·예측이 일어나는 정규화 공간</td>
 <td><code>(b, c, …)</code> / mesh 는 <code>(N,)</code></td>
-<td>물리량 3종</td>
+<td>물리량 모델</td>
 </tr>
 <tr>
 <td><code>[-1,1]</code> 화소</td>
@@ -538,10 +554,10 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 </tbody>
 </table></div>
 <h3 id="grid">dequantization (grid 공통)<a class="headerlink" href="#grid" title="Permanent link">#</a></h3>
-<p>grid 모델은 저장값이 uint16 이라, 무엇을 하든 먼저 물리 단위로 풀어 놓는다.</p>
+<p>물리량 grid 는 uint16 으로 양자화한 필드를 먼저 물리 단위로 되돌린다.</p>
 <span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">phys</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.9463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">65535</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7335em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">{</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">65535</span><span class="mclose">}</span></span></span></span></span>
-<p><code>amin</code>/<code>amax</code> 는 필드별 저장 범위이고 <code>cfg.dataset.maxima</code> 로 넘어온다. <code>velocity</code> 는 풀고 나서 u/v/w 3채널로 나뉜다.
-렌더-grid 는 저장값이 이미 이미지 바이트라 이 단계가 아예 없다.</p>
+<p><code>amin</code>/<code>amax</code> 는 필드별 저장 범위다. 건물·실내 grid 는 학습 설정에서, 비강 물리량 grid 는 H5 의
+<code>minmax</code> 속성에서 그 범위를 읽는다. <code>velocity</code> 는 풀고 나서 u/v/w 3채널로 나뉜다.</p>
 <h3 id="nondim">nondim<a class="headerlink" href="#nondim" title="Permanent link">#</a></h3>
 <p>물리 단위로 풀어 놓은 값(렌더-grid 라면 저장 바이트)을 다시 <strong>신경망이 입력으로 받는 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord">1</span><span class="mclose">)</span></span></span></span> 공간</strong>으로 옮긴다.
 이것도 invertible affine 이다. 모델마다 다른 건 <strong>계수를 어떻게 잡느냐</strong>뿐이다.</p>
@@ -570,6 +586,11 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <td>표준편차 1</td>
 </tr>
 <tr>
+<td><code>aicfd-grid-nasal-physical</code></td>
+<td>부호 있는 유량 라벨별 표본 통계</td>
+<td>표준편차 1</td>
+</tr>
+<tr>
 <td><code>aicfd-mesh-nasal-physical</code></td>
 <td>물리 유도 지수 + 해석 설정값에서 온 상수</td>
 <td>면적가중 중앙값 32</td>
@@ -579,9 +600,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <p>식과 유도, 통계를 어디서 구하는지는 <a href="docs/nondim.html">nondim</a> 에 모아 두었다.</p>
 <div class="admonition note">
 <p class="admonition-title"><code>nondim</code> 이라는 이름</p>
-<p><code>nondim</code> 은 특정 수식의 이름이 아니다. 물리량 3종이 각자의 학습 공간을 부를 때 쓰는 <strong>공통 인터페이스 이름</strong>에 가깝다.
-세 모델 모두 <code>physical_to_nondim</code> / <code>nondim_to_physical</code> 을 갖고 있고, 안에 든 식만 서로 다르다.
-렌더-grid 2종은 같은 일을 상수 한 줄로 끝내기 때문에 따로 이름을 두지 않았다.</p>
+<p>물리량 모델은 정규화한 학습 공간을 <code>nondim</code> 이라고 부른다. 표에 나온 계수로 물리 단위와 학습 공간 사이를 변환한다.</p>
 </div>
 <h3 id="physical-info-units">조건 입력의 단위<a class="headerlink" href="#physical-info-units" title="Permanent link">#</a></h3>
 <p><code>physical_info</code> 는 같은 배열이라도 자리에 따라 단위가 다르다. 물리량-grid 에서 정규화 계수를 계산할 때
@@ -613,12 +632,11 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 이 구분이 필요 없다.</p>
 <hr />
 <h2 id="repo-deltas">모델별 차이<a class="headerlink" href="#repo-deltas" title="Permanent link">#</a></h2>
-<p>공통 구조는 위에서 다뤘으니, 여기서는 모델마다 다른 부분만 본다. 먼저 다섯을 나란히 놓고 무엇이 들어가서
-무엇이 나오는지부터 확정하고, 그 다음에 모델별로 설명이 필요한 것만 따로 본다.</p>
 <h3 id="io-spec">입출력 사양<a class="headerlink" href="#io-spec" title="Permanent link">#</a></h3>
 <p>2D 회귀 기본 설정(<code>reg-*-base</code>, <code>diffusionnet-base</code>) 기준이다. 신경망이 실제로 받는 것은
 <strong>기하 입력</strong>과 <strong>scalar 조건</strong> 둘뿐이고, 정답 필드는 어느 경로로도 입력에 들어가지 않는다
 (예외는 <a href="#depth-path">깊이 경로</a>).</p>
+<p>비강 물리량 grid 의 3D 회귀 입력은 <a href="#aicfd-grid-nasal-physical">모델 설명</a>에 있다.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -748,6 +766,9 @@ Collator 가 그것들을 <code>truth</code> 로 갈라낸다. 신경망의 <cod
 <h3 id="aicfd-grid-building-physical">aicfd-grid-building-physical<a class="headerlink" href="#aicfd-grid-building-physical" title="Permanent link">#</a></h3>
 <p>가장 많은 모델군을 갖는다. contour 는 공간을 함께 들고 다니는 <code>ContourDict</code> 로 다루고,
 <code>physical ↔ nondim ↔ {edm, ldm}</code> 을 샘플별 계수로 왕복한다.</p>
+<p>전체 높이의 물리량은 <code>h5/fp32/gt</code> 와 <code>h5/uint16/gt</code> 에 보관한다.
+기본 학습은 Fluent journal 이 지정한 높이와 건물 높이를 반영한 <code>data/h5/uint16/gt_z_fluent</code> 를 읽는다.
+<a href="docs/preprocessing.html#building-physical-h5">데이터셋 설명</a></p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -860,6 +881,10 @@ velocity 는 bias 가 0 이고 벽면 값도 0 이라 영향이 없다.</p>
 <h3 id="aicfd-grid-nasal-rgb">aicfd-grid-nasal-rgb<a class="headerlink" href="#aicfd-grid-nasal-rgb" title="Permanent link">#</a></h3>
 <p>aicfd-grid-building-rgb 에서 회귀 2D·3D 만 남긴 부분집합이다. 확산도 AE 도 없고 정규화 상태 자체가 없다
 (3D 는 <a href="#depth-path">깊이 경로</a>). 가장 작은 grid 모델이라 공통 코드 변경을 먼저 확인해 보기 좋다.</p>
+<h3 id="aicfd-grid-nasal-physical">aicfd-grid-nasal-physical<a class="headerlink" href="#aicfd-grid-nasal-physical" title="Permanent link">#</a></h3>
+<p>Reg3D 는 비강의 조화 퍼텐셜 등위면을 따라 압력과 속도를 예측한다. 단면의 점유율과 기하 정보, 부호 있는 유량 라벨,
+퍼텐셜을 입력으로 받는다. 학습은 nasal RGB 의 정면 방향으로 투영한 현행 GT 를 읽는다.
+<a href="docs/preprocessing.html#nasal-physical-h5">비강 단면과 H5 구조</a></p>
 <h3 id="aicfd-mesh-nasal-physical">aicfd-mesh-nasal-physical<a class="headerlink" href="#aicfd-mesh-nasal-physical" title="Permanent link">#</a></h3>
 <p>유일한 mesh 모델이다. vertex 수가 가변인 삼각형 표면을 그대로 받아 <strong>vertex 별 스칼라 WSS</strong> 를 예측한다.
 격자도, 화소 공간도, Collator 도, 확산·AE 도 없다.</p>
@@ -945,7 +970,7 @@ c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v0 v585 h43z"/></svg></span></span></
 <p>기준값의 유속 의존성만 필드별로 다르다 — WSS 의 지수는 <a href="docs/nondim.html#wss-exponent">WSS nondimensionalization</a> 참고.</p>
 <hr />
 <h2 id="file-map">파일 지도<a class="headerlink" href="#file-map" title="Permanent link">#</a></h2>
-<p>grid 4종 공통 경로다. aicfd-mesh-nasal-physical 은 <code>collator.py</code>·<code>edm_helper.py</code> 가 없다.</p>
+<p>건물·실내 grid 와 비강 RGB grid 에서 쓰는 경로다. aicfd-mesh-nasal-physical 은 <code>collator.py</code>·<code>edm_helper.py</code> 가 없다.</p>
 <div class="tw"><table>
 <thead>
 <tr>
