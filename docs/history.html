@@ -118,6 +118,7 @@ body.collapsed main{padding-left:3.2rem}
 <a class="toc-l3" href="#archived-indoor-example" data-target="archived-indoor-example">aicfd-grid-indoor-physical — 실내 단면의 유속·온도</a>
 <a class="toc-l3" href="#archived-wss-example" data-target="archived-wss-example">aicfd-mesh-nasal-physical — 비강 벽면 WSS</a>
 <a class="toc-l2" href="#registered-indoor-metrics" data-target="registered-indoor-metrics">aicfd-grid-indoor-physical — 등록된 평가 기록</a>
+<a class="toc-l2" href="#evidence-20261202" data-target="evidence-20261202">실제 그림과 평가 원본 확인 (2026-12-02)</a>
 <a class="toc-l2" href="#metric-2026-07" data-target="metric-2026-07">metric 정의 변경 (2026-07)</a>
 <a class="toc-l3" href="#_2" data-target="_2">과거 산출물 다룰 때</a>
 <a class="toc-l3" href="#_3" data-target="_3">2026-07 변경 직후의 계산 영역</a>
@@ -174,6 +175,9 @@ body.collapsed main{padding-left:3.2rem}
 <p>velocity 벡터 오차에는 방향 차이가 포함된다. magnitude 오차는 속력의 크기만 비교하므로 두 값은 서로 다른 질문에 답한다. temperature 의 relative L2 는 원래 온도를 분모로 계산한 값이므로, °C 단위의 MAE·RMSE 와 함께 읽는다.</p>
 
 
+
+<p>2026-12-02에 제공된 H5 속성·checkpoint 설정·fold 별 test 기록을 대조해 위 등록값이 native topology 데이터의 평가 결과와 일치함을 확인했다. 데이터 21 case 의 생성 표기는 e6e6c11-dirty, schema 는 indoor-topology-v1 이며, 다섯 checkpoint 에도 같은 데이터 표기가 남아 있다. 표의 값은 각 fold 의 test 지표를 산술평균한 값이다. test 에 쓰인 case 는 fold 별로 3·2·2·2·2개다. <a href="validation.html#fold-metrics">현행 평가 설명과 실제 비교 그림</a>에 이 연결을 반영했다. 이전 전처리 실험의 fold 범위는 <a href="#legacy-fold-metrics">당시 실측 기록</a>에 보존한다.</p>
+<details class="evidence"><summary>데이터 생성 정보와 기존 문서의 대조</summary>
 <div class="tw evidence"><table>
 <thead><tr><th>원본</th><th>데이터 세대에 대한 기록</th></tr></thead>
 <tbody>
@@ -181,7 +185,20 @@ body.collapsed main{padding-left:3.2rem}
 <tr><td><a href="https://github.com/englink-dev/aicfd-grid-indoor-physical/blob/ac99c3fc89e2b7c14bb935856762e8722dac478a/README.md#L58-L64">저장소 README</a></td><td>위 성능표를 구세대의 deprecated 최신 측정으로 설명하며, native topology 데이터의 새 학습 결과는 아직 없다고 적는다.</td></tr>
 <tr><td><a href="https://github.com/englink-dev/aicfd/blob/40d8a60b196482f2ae85730c3304425e74999e20/CLAUDE.md#L589-L598">학습 완료 기록</a></td><td>같은 날짜의 21-case·5-fold 완료를 native topology 데이터와 연결한다.</td></tr>
 </tbody></table></div>
-<p>데이터 세대의 연결이 원본 사이에서 일치하지 않는다. 따라서 이 등록값은 출처와 함께 보존하고, 현행 native topology 의 검증 성능으로 확정하지 않는다. 이전 문서에 기록된 fold 별 범위는 <a href="#legacy-fold-metrics">별도 실측 기록</a>에 남아 있다.</p>
+</details>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/indoor-verification.json">H5·등록값 대조 기록</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/indoor-checkpoints.json">다섯 checkpoint 의 설정과 test split</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/indoor_fold_metrics.csv">18개 지표의 fold 별 값</a></p>
+
+
+<h2 id="evidence-20261202">실제 그림과 평가 원본 확인 (2026-12-02)<a class="headerlink" href="#evidence-20261202" title="Permanent link">#</a></h2>
+<p>실데이터 그림 8종과 Airvue 캡처 4장을 설명 페이지에 연결했다. 각 그림의 case·유량·단면·데이터 생성 정보와 평가 가중치는 <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/metadata.json">그림별 원자료 기록</a>에 있다. 제공된 배열·집계표·실행 기록을 대조해 그림의 조건과 수치를 연결했다.</p>
+<div class="tw"><table><thead><tr><th>자료</th><th>입력·조건</th><th>그림 또는 결과</th></tr></thead><tbody>
+<tr><td>Indoor</td><td>native topology 데이터와 등록된 5-fold 결과의 연결. case 0003의 1 m 단면은 선택된 fold 03 EMA 가중치로 CPU fp32에서 다시 계산한 예시다.</td><td>등록 성능은 각 fold의 전체 test 지표를 평균한 값이다. 그림은 같은 모델이 한 단면의 속력·온도 분포를 예측한 모습을 보여 준다.</td></tr>
+<tr><td>Mesh WSS</td><td>case 0081, 형상 009, 흡기 9.8 L/min의 fold 01 결과. 비교한 PLY 의 vertex·face 배열이 일치하며, CFD vertex WSS 는 H5 face 값의 면적가중 투영과 일치한다.</td><td>이 벽면의 면적가중 MAE는 0.01558 N/m²다. 같은 위치의 예측과 CFD를 비교해 오차가 큰 부위를 찾는다.</td></tr>
+<tr><td>Building</td><td>case 0001의 형상·45 m 단면·mask·CFD. 현행 1,392-case 세대의 입력 표현을 보여 준다.</td><td>3D 형상에서 자른 단면을 mask와 물리량 grid로 표현한다. 건물 뒤쪽의 낮은 속력 영역을 CFD 그림에서 읽을 수 있다.</td></tr>
+<tr><td>Airvue</td><td>geo03 예시와 기존 변경안의 실제 앱 화면. 조건 선택은 흡기 19.6 L/min, 형상 비교 세 화면은 흡기 9.8 L/min이다. 두 형상에 같은 grid fold 1·mesh fold 3 가중치를 사용했다.</td><td>geo03의 좌우 유량 비율과 압력강하를 두 형상에서 읽는다. 흡기 9.8 L/min의 압력강하는 원본 5.40 Pa, 변경안 5.66 Pa다.</td></tr>
+</tbody></table></div>
+<p>Building diffusion 의 posthoc EMA 평가 시점도 대조했다. 허브 규칙은 매 epoch 전체 validation 평가를 요구하지만, 고정된 Physical·RGB 코드의 후보 선택은 fold 종료 때 실행된다. <a href="metrics.html#early-stop">평가 지표 문서</a>는 이 구현을 설명한다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/building-checkpoints.json">Building 보관 checkpoint</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/wss-0081.json">WSS 배열 대응과 오차</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/airvue.json">Airvue 조건·정량 카드·모델 정보</a></p>
 
 <h2 id="metric-2026-07">metric 정의 변경 (2026-07)<a class="headerlink" href="#metric-2026-07" title="Permanent link">#</a></h2>
 <p>당시 5개 저장소에서 다르게 계산하던 지표 정의를 통일했다.
@@ -365,7 +382,7 @@ M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </table></div>
 <p>literal 은 평가 fold 까지 포함한 통계였다. 한동안 학습 fold 의 면적가중 중앙값으로 대신했다가,
 계수 자리에 들어갈 상수가 이미 해석 설정에 다 있다는 것이 확인되면서 그쪽으로 옮겼다. 3차 변경 후의 target 공간은 학습 통계를 사용하지 않았고, 해석 설정값으로 계산한 dimensionless group 을 사용했다.
-이때 면적가중 중앙값은 32였으며, 별도의 크기 조정 없이 float16 범위 안에 들어왔다.</p>
+물성 계수를 도입한 당시 코드 주석에는 전체 데이터의 면적가중 중앙값이 32로 기록돼 있다. 이때 기본 모델은 100 case 를 사용했다. 아래 <a href="#legacy-wss-group-summary">통계 출처</a>는 당시 기록과 현행 100-case 집계가 각각 무엇을 나타내는지 설명한다.</p>
 <p>clip 적용 대상도 다시 확인했다. 상위 면적 0.1% 를 넘는 면들의 면적 중앙값이 전체의 0.53배로 sliver 라 하기 어렵고,
 최댓값도 cap 의 2.34배에 그쳤다. L1 loss 가 이미 꼬리에 둔감하다.</p>
 <p>이 시점 이전 checkpoint 는 target 공간이 상수배만큼 다르다.</p>
@@ -386,15 +403,35 @@ H400000v40H845.2724
 s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
 c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
 M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1883em;"><span></span></span></span></span></span></span></span></span>의 중앙값을 <strong>25.6 (15.2–42.3)</strong>으로 기록했다. 같은 문단은 평판 Blasius 값 0.664와의 차이를 남아 있는 형상 인자로 설명했다.</p>
-<p>이 수치의 원자료·집계 범위는 현행 변환값의 중앙값 32와 직접 대응하는지 확인되지 않았다. 두 중앙값을 같은 통계로 합치지 않고, 25.6과 괄호 안의 15.2–42.3을 원문 조건 그대로 보존한다.</p>
+<p>현행 H5 100 case 의 모든 face 를 면적에 따라 가중하면 정규화 값의 중앙값은 <strong>26.9497</strong>, 99.9 백분위는 316.0472다. 각 case 의 값을 하나의 벽면 분포로 합친 결과다. 같은 집계의 물리 WSS 중앙값은 0.06786 N/m² 다. 이 전체 면적 집계와, 형상마다 대표값을 하나씩 구하는 부피 회귀는 집계 범위가 다르다. 변환의 공통 계수는 밀도·점도·질량유량 단위로 정하고, 26.9497은 이 변환을 적용한 데이터에서 계산한다.</p>
+<div class="tw"><table><thead><tr><th>통계의 출처</th><th>기록 내용</th><th>값</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/englink-dev/aicfd/blob/2d1947ac1c42710658979ca14308b112b1829088/docs/nondim.html#L763-L793">2026-08-26 정규화 문서</a></td><td>dimensionless group 의 중앙값과 괄호 안의 범위</td><td>25.6 (15.2–42.3)</td></tr>
+<tr><td><a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/bd09bca1b3793f14bcf443d0fb6bec0bfb8e2a86/aifem/utils/dataset.py#L32-L42">물성 계수를 도입한 코드</a></td><td>전 데이터의 면적가중 중앙값으로 기록. 같은 버전의 기본 설정은 100-gp 와 case 1–100을 사용한다.</td><td>32</td></tr>
+<tr><td><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/wss-current-distribution.json">현행 100-case 집계</a></td><td>case 0001–0100의 전체 face 면적가중 중앙값</td><td>26.9497</td></tr>
+</tbody></table></div>
+<p>원자료 대조에는 현재 H5 와 보존 H5 의 분포 기록이 포함된다. 두 집계는 중앙값 26.9497로 일치한다. 121개 사례의 Fluent 설정 확인은 밀도·점도·질량유량 단위를 확인한 범위이며, 이 100-case 분포의 표본 수와 구분한다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/wss-current-distribution.json">현행 100-case 분포</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/wss-legacy-distribution.json">보존 H5 분포</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/wss.py">면적가중 집계 방법</a></p>
 <p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/nondim.html#L780">기존 nondim 문서의 해당 기록</a> · <a href="nondim.html#wss-si">현행 변환의 물리적 정의</a></p>
 </details>
 </section>
 <section>
 <h3 id="legacy-wss-volume-summary">WSS — 부피 보정의 보관 실측<a class="headerlink" href="#legacy-wss-volume-summary" title="Permanent link">#</a></h3>
+<figure class="wiki-figure" aria-labelledby="wss-volume-evidence-caption">
+<a class="image-link" href="assets/case-evidence/mesh-wss-volume-regression.png" target="_blank" rel="noopener"><img src="assets/case-evidence/mesh-wss-volume-regression.png" alt="같은 열 개 형상에서 부피 계산을 바꾸면 log 회귀 기울기가 −0.95에서 −1.39로 달라지는 두 산점도" width="1896" height="1011" loading="lazy"></a>
+<figcaption id="wss-volume-evidence-caption">같은 case 0001–0100에서 부피 계산만 바꿔 비교한다. 각 점은 한 형상의 유량 보정 WSS 면적가중 중앙값이다. 가로축의 부피가 달라지면서 회귀 기울기가 −0.95와 −1.39로 나뉜다. <a href="assets/case-evidence/mesh-wss-volume-regression.svg" target="_blank" rel="noopener">SVG 원본</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/wss_21e3a3f_geometry.csv">원본 노드 집계</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/wss_current_geometry.csv">현행 H5 집계</a></figcaption>
+</figure>
+
 <details class="evidence"><summary>원문 수치와 집계 범위</summary>
 <p>기존 위키는 형상 10개, cavity 부피 28.5–60.3 cm³ 에서 WSS 를 질량유량 라벨의 절댓값의 3/2승으로 나눈 면적가중 중앙값을 비교했다. 형상별 잔여 폭은 ×4.15였고, 부피의 7/6승을 반영하면 ×1.82였다. log scale 대 log 부피의 기울기는 −1.39±0.20, 상관계수는 −0.92로 기록했다. 흡기·호기의 비대칭 범위는 0.78–1.30이었다.</p>
-<p>한편 현재 mesh 구현의 주석에는 형상 10개의 기울기 −0.95±0.29, 상관계수 −0.76, 잔여 폭 ×3.9→×3.2가 남아 있다. 서로 다른 수치가 같은 데이터 세대·투영·집계 조건을 나타내는지는 확인되지 않았으므로 한 결과로 합치지 않는다. 변환에 적용하는 부피 지수는 양쪽 모두 유도값 7/6이다.</p>
+<p>mesh 구현의 주석에는 기울기 −0.95±0.29, 상관계수 −0.76, 잔여 폭 ×3.9→×3.2가 기록돼 있다. 2026-12-02 원자료 대조에서는 case 0001–0100의 WSS 를 같은 방법으로 집계하고 부피 계산만 바꿔 두 기울기를 재현했다. 먼저 WSS 를 질량유량 라벨 크기의 3/2승으로 나누고, 형상별로 여러 유량 조건의 face 를 합쳐 면적가중 중앙값을 구했다. 회귀에는 형상 10개를 같은 비중으로 넣었다. 양쪽 축은 log scale 이다.</p>
+<div class="tw"><table>
+<thead><tr><th>부피 출처</th><th>부피 범위 (cm³)</th><th>회귀 기울기 ± 표준오차</th><th>상관계수 r</th><th>형상별 최대/최소 비율<br>부피 보정 전 → 후</th></tr></thead>
+<tbody>
+<tr><td>CGNS 원본 노드·당시 부피 계산</td><td>18.14–53.79</td><td>−0.9543 ± 0.2993</td><td>−0.7481</td><td>4.1468 → 3.2517</td></tr>
+<tr><td>현행 H5</td><td>28.46–60.31</td><td>−1.3885 ± 0.2024</td><td>−0.9245</td><td>4.1468 → 1.8209</td></tr>
+<tr><td>보존 H5</td><td>28.46–60.31</td><td>−1.3885 ± 0.2024</td><td>−0.9245</td><td>4.1468 → 1.8209</td></tr>
+</tbody></table></div>
+<p>부피 지수는 세 계산 모두 7/6을 사용했다. 기울기 −0.95는 원본 CGNS 노드의 부피 계산에서, −1.39와 비율 4.15→1.82는 현행 H5 에서 재현된다. 위 표에는 제공된 형상별 CSV로 다시 계산한 값을 적었고, 이전 주석의 표준오차·상관계수·잔여 비율은 당시 기록으로 보존했다.</p>
 <p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/nondim.html#L576-L583">기존 위키의 부피 보정 실측</a> · <a href="https://github.com/englink-dev/aicfd-mesh-nasal-physical/blob/4938037be589492b16e94eaa07f6ad5905bc20e9/src/utils/dataset.py#L20-L30">구현 주석에 기록된 다른 집계</a> · <a href="nondim.html#wss-volume">현행 부피 지수의 유도</a></p>
 </details>
 </section>
@@ -434,7 +471,7 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </tbody>
 </table></div>
 <p>부피가 바뀌므로 이 시점 이전 h5 와 그 데이터로 학습한 checkpoint 는 target scale 이 다르다.
-형상별 잔여가 절반으로 준 것은 그만큼이 부피 계산 오차였다는 뜻이다.</p>
+후속 원자료 대조에서 부피 계산만 바꿔 회귀 기울기의 차이를 재현했다. 당시 표에 기록한 수치와 재계산값의 비교는 <a href="#legacy-wss-volume-summary">부피 보정의 실측 기록</a>에 있다.</p>
 <h2 id="mesh-scale">좌표 정규화 기준 (2026-08)<a class="headerlink" href="#mesh-scale" title="Permanent link">#</a></h2>
 <p>확산 시간은 학습되는 값이고, 뜻하는 바는 geodesic conv 의 kernel 크기다. 형상마다 같은 크기를 뜻해야
 하는데 좌표를 최대 반지름으로 정규화하고 있었다. 그 반지름은 중심에서 가장 먼 점 하나 — 전두동이나 인두 끝 —

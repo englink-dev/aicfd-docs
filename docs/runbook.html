@@ -137,7 +137,7 @@ body.collapsed main{padding-left:3.2rem}
 <tr><td>학습된 결과의 지표를 다시 계산</td><td>checkpoint, 당시 설정, 대응하는 테스트 데이터</td><td><a href="#retest">재평가</a></td></tr>
 </tbody></table></div>
 <h2 id="common">기존 결과와 새 결과의 구분<a class="headerlink" href="#common" title="Permanent link">#</a></h2>
-<p>데이터나 평가 결과를 새로 만들 때에는 비교 기준이 되는 기존 결과를 함께 보관한다. 학습 가중치와 설정을 저장한 checkpoint 뿐 아니라, 정규화 값·로그·원래 지표와 그 학습에 사용한 데이터가 한 결과를 이룬다. 새 결과가 생겼다는 이유만으로 이전 결과의 보존 조건이 충족되는 것은 아니다.</p>
+<p>데이터나 평가 결과를 새로 만들 때에는 비교 기준이 되는 기존 결과를 함께 보관한다. 학습 가중치와 설정을 저장한 checkpoint 뿐 아니라, 정규화 값·로그·원래 지표와 그 학습에 사용한 데이터가 한 결과를 이룬다. 새 결과를 만들 때에도 이 묶음이 보관 위치에서 다시 읽히는지 확인한다.</p>
 <p>재평가는 기존 그림과 저장된 평가값을 갱신한다. 보호 대상인 완료 결과와 비교 기준은 <a href="https://github.com/englink-dev/aicfd/blob/40d8a60b196482f2ae85730c3304425e74999e20/CLAUDE.md#L8-L45">저장소의 결과 보존 규칙</a>에 따라 먼저 보존하고, 어느 데이터와 학습 결과에서 새 평가를 만들었는지 구분한다.</p>
 <h2 id="building-regen">aicfd-grid-building-physical — 학습 데이터 준비<a class="headerlink" href="#building-regen" title="Permanent link">#</a></h2>
 <p>이 저장소는 건물 주변 CFD 의 유속·압력 등을 높이별 단면으로 저장한다. H5 에는 물리량뿐 아니라 형상과 해석 조건도 함께 들어 있다. 보관된 1,392 case 를 사용할 때에는 이미 학습 높이까지 선택된 uint16 H5 를 학습 위치에 준비한다. 원본과 학습용 데이터의 위치는 <a href="preprocessing.html#building-physical-h5">데이터셋 설명</a>에 있다.</p>

@@ -114,10 +114,11 @@ body.collapsed main{padding-left:3.2rem}
 <a class="cur" href="#">실측</a>
 <a class="" href="history.html">이력</a></div>
   <div id="toc"><a class="toc-l1" href="#_1" data-target="_1">검증 결과 읽기</a>
-<a class="toc-l2" href="#fold-metrics" data-target="fold-metrics">평가 결과 — 같은 조건에서 읽기</a>
+<a class="toc-l2" href="#fold-metrics" data-target="fold-metrics">Indoor — 5개 fold 의 평가 결과</a>
 <a class="toc-l2" href="#overshoot" data-target="overshoot">입력 데이터 — 원본 CFD 값 확인</a>
 <a class="toc-l3" href="#mask-aa" data-target="mask-aa">fluid 경계 — 평균에 포함하는 값</a>
-<a class="toc-l2" href="#error-energy" data-target="error-energy">예측 오차 — 평균과 집중 위치</a>
+<a class="toc-l2" href="#error-energy" data-target="error-energy">Indoor — 평균 오차와 차이가 큰 위치</a>
+<a class="toc-l2" href="#wss-prediction" data-target="wss-prediction">WSS — 같은 벽면의 CFD 와 예측</a>
 <a class="toc-l2" href="#application-results" data-target="application-results">Airvue — 원본과 변경안에서 결과 읽기</a>
 <a class="toc-l2" href="#batch-independence" data-target="batch-independence">지표 집계 — batch 분할과 무관한 평균</a>
 <a class="toc-l2" href="#wss-robustness" data-target="wss-robustness">WSS — 극단값에 덜 민감한 대표값</a>
@@ -127,39 +128,90 @@ body.collapsed main{padding-left:3.2rem}
 </nav>
 <main>
 <h1 id="_1">검증 결과 읽기<a class="headerlink" href="#_1" title="Permanent link">#</a></h1>
-<p class="lead">예측 오차와 입력 데이터의 정확성은 서로 다른 검증이다. 이 페이지는 현재 등록된 평가 결과와 방법 선택을 뒷받침한 실측을 연결해, 어느 값이 모델의 오차이고 어느 값이 데이터·계산의 확인 결과인지 설명한다.</p>
-<p class="key-result">검증은 세 대상을 구분한다. 원본 CFD 와 학습 표본의 대응, 지표 계산의 일관성, 그리고 학습한 모델의 예측 오차다. 제품 화면에서는 원본 형상과 변경안의 예측 차이를 읽는다.</p>
-<h2 id="fold-metrics">평가 결과 — 같은 조건에서 읽기<a class="headerlink" href="#fold-metrics" title="Permanent link">#</a></h2>
-<p>성능표는 사용한 데이터와 가중치, 평가 대상을 함께 읽어야 한다. 같은 이름의 모델도 입력 데이터의 생성 방법이나 평가 영역이 다르면 같은 조건의 결과가 아니다.</p>
-<div class="tw"><table><thead><tr><th>확인할 내용</th><th>결과를 읽는 의미</th></tr></thead><tbody>
-<tr><td>입력 데이터와 CFD 원본</td><td>어느 형상과 유동 조건을 예측한 결과인지</td></tr>
-<tr><td>학습한 가중치와 fold</td><td>학습에 사용한 case 와 평가한 case 의 관계</td></tr>
-<tr><td>평가하는 field 와 영역</td><td>velocity 벡터·magnitude·temperature 중 무엇의 오차인지, 어떤 fluid 영역을 평균했는지</td></tr>
-<tr><td>지표와 단위</td><td>물리량 오차와 색 값의 오차를 구분하고, 같은 sample 집계로 비교했는지</td></tr>
+<p class="lead">AI 예측이 CFD 와 얼마나 다른지, 그 차이가 어디에 모이는지 실제 실내 단면과 비강 벽면에서 확인한다. Airvue 화면에서는 같은 유량에서 형상을 바꿨을 때 속력·pressure·WSS 가 어떻게 달라지는지 읽는다.</p>
+<p class="key-result">원본 CFD 와 학습 표본의 대응을 확인하고, 지표 계산의 일관성을 검증한 뒤 모델의 예측 오차를 읽는다. 제품 화면에서는 원본 형상과 변경안의 예측 차이를 읽는다.</p>
+<h2 id="fold-metrics">Indoor — 5개 fold 의 평가 결과<a class="headerlink" href="#fold-metrics" title="Permanent link">#</a></h2>
+<p>실내 기류와 온도의 예측 오차는 CFD 결과와 같은 위치에서 비교한다. 아래 표는 21개 case 로 구성한 reg-256-base 모델의 5개 fold test 지표를 산술평균한 값이다. 각 fold 는 서로 다른 case 를 학습·검증·평가에 사용하며, 학습 데이터는 native CFD cell 에서 값을 읽는 방식으로 만든다.</p>
+<div class="tw"><table><thead><tr><th>평가 대상</th><th>MAE</th><th>RMSE</th><th>R²</th></tr></thead><tbody>
+<tr><td>velocity 벡터</td><td>0.06868 m/s</td><td>0.10272 m/s</td><td>0.82488</td></tr>
+<tr><td>velocity magnitude</td><td>0.05274 m/s</td><td>0.09169 m/s</td><td>0.59105</td></tr>
+<tr><td>temperature</td><td>0.56315 °C</td><td>1.01979 °C</td><td>0.19244</td></tr>
 </tbody></table></div>
-<p>velocity 벡터 오차에는 방향 차이가 포함된다. magnitude 오차는 속력의 크기만 비교하므로 두 값은 서로 다른 질문에 답한다. temperature 의 상대 오차는 기준온도에 따라 분모가 달라질 수 있어 °C 단위의 MAE·RMSE 와 함께 읽는다.</p>
-<p class="evidence"><a href="history.html#registered-indoor-metrics">등록된 indoor 지표와 출처 기록</a> · <a href="history.html#legacy-fold-metrics">이전 데이터의 fold 별 측정</a> · <a href="metrics.html#space">모델별 계산 단위</a></p>
+<p>MAE 는 평균적인 차이를, RMSE 는 큰 차이에 더 민감한 오차를 보여 준다. R² 는 정답의 공간적 변화를 얼마나 설명하는지 나타내며, 완전히 일치하면 1이다. velocity 벡터 오차에는 방향 차이가 포함되고, magnitude 오차는 속력의 크기를 비교한다. 지표의 계산과 해석은 <a href="metrics.html#space">Metric</a> 에서 설명한다.</p>
+<details><summary>fold 별 오차와 평가 case</summary>
+<p>각 test case 에는 13개 높이의 단면이 있다. fold 01은 3개 case, 나머지 fold 는 각각 2개 case 를 평가한다. 위 표는 다섯 fold 에 같은 비중을 준 평균이다.</p>
+<div class="tw"><table><thead><tr><th>fold</th><th>test case</th><th>velocity MAE (m/s)</th><th>magnitude MAE (m/s)</th><th>temperature MAE (°C)</th></tr></thead><tbody>
+<tr><td>01</td><td>0001, 0002, 0021</td><td>0.06971</td><td>0.05610</td><td>0.37994</td></tr>
+<tr><td>02</td><td>0006, 0012</td><td>0.04669</td><td>0.03260</td><td>0.50924</td></tr>
+<tr><td>03</td><td>0003, 0010</td><td>0.08107</td><td>0.06606</td><td>0.44673</td></tr>
+<tr><td>04</td><td>0005, 0024</td><td>0.05989</td><td>0.03905</td><td>0.89787</td></tr>
+<tr><td>05</td><td>0007, 0015</td><td>0.08603</td><td>0.06991</td><td>0.58199</td></tr>
+</tbody></table></div>
+<p>데이터와 checkpoint 의 대응은 생성 정보와 fold 기록으로 확인한다. 이 결과의 데이터는 21개 case 모두 indoor-topology-v1 이며, 다섯 checkpoint 의 데이터 생성 정보가 일치한다. temperature 의 상대 오차는 기준온도에 따라 분모가 달라지므로 °C 단위의 MAE·RMSE 와 함께 읽는다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/indoor_fold_metrics.csv">여섯 지표의 fold 별 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/indoor-verification.json">데이터·평가 결과 대응 기록</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/indoor-checkpoints.json">checkpoint 와 평가 case</a></p>
+</details>
+<p class="evidence"><a href="history.html#registered-indoor-metrics">데이터 세대와 성능표의 확인 이력</a> · <a href="history.html#legacy-fold-metrics">이전 데이터의 fold 별 측정</a></p>
 <h2 id="overshoot">입력 데이터 — 원본 CFD 값 확인<a class="headerlink" href="#overshoot" title="Permanent link">#</a></h2>
-<p>모델의 오차를 읽기 전에, 학습 정답이 원본 CFD 의 어느 위치와 값을 나타내는지 확인한다. aicfd-grid-indoor-physical 은 CFD cell 과 boundary 정보를 사용해 표본이 들어 있는 fluid cell 을 찾고 그 cell 의 값을 읽는다. 이 과정의 검증은 신경망의 예측 성능과 별개다.</p>
+<p>학습 정답은 원본 CFD 의 위치와 물리량에 대응한다. aicfd-grid-indoor-physical 은 CFD cell 과 boundary 정보를 사용해 표본이 들어 있는 fluid cell 을 찾고 그 cell 의 값을 읽는다.</p>
 <div class="flow-steps" role="list" aria-label="검증하는 세 대상"><div class="flow-step" role="listitem"><strong>원본 CFD</strong><span>cell 위치와 물리량의 대응</span></div><div class="flow-step" role="listitem"><strong>학습 데이터</strong><span>sampling·저장으로 달라진 값</span></div><div class="flow-step" role="listitem"><strong>모델 예측</strong><span>동일한 정답과의 오차</span></div></div>
-<p>기록된 source 대조에서는 case 0003의 4,126개 cell 중심 표본에서 cell ID 와 네 field 값의 일치를 확인했다. 이는 source 와 표본의 연결을 확인한 결과다. 유동 해석 자체의 물리적 정확도나 학습한 모델의 오차를 대신하지 않는다.</p>
+<p>case 0003의 cell 중심 4,126곳에서 원본과 표본을 대조하면, 선택된 cell ID 와 네 field 값이 일치한다. 이 검사는 전처리한 표본이 지정한 CFD cell 의 값을 정확히 읽는지 확인한다.</p>
 <p class="evidence">근거: <a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/md/aicfd-grid-indoor-physical.md#L141-L147">source 대조와 평가 범위</a>. 이전 point-cloud/RBF 방식의 overshoot 와 clip 실험은 <a href="history.html#legacy-overshoot">해당 세대의 기록</a>으로 보관한다.</p>
 <h3 id="mask-aa">fluid 경계 — 평균에 포함하는 값<a class="headerlink" href="#mask-aa" title="Permanent link">#</a></h3>
-<p>현재 indoor 데이터는 fluid, 외부, boundary contact 를 구분한다. physical field 의 비물리적 채움값은 유동 관측값으로 평균하지 않는다. 이 구분이 저장·학습·평가에서 이어져야 같은 영역의 오차를 비교할 수 있다.</p>
+<p>indoor 데이터는 각 위치를 fluid, 외부, boundary contact 로 표시한다. physical field 의 평균에는 mask 가 선택한 fluid 영역의 값을 사용한다. 저장·학습·평가에서 이 영역을 일치시키면 같은 공기 영역의 오차를 비교할 수 있다.</p>
 <p><a href="preprocessing.html">전처리 설명</a>에서 원본 cell 과 mask 의 관계를 확인할 수 있다. 과거 반투명 mask 의 판정 기준을 비교한 수치는 <a href="history.html#legacy-mask-aa">이전 mask 실험</a>에 보존한다.</p>
-<h2 id="error-energy">예측 오차 — 평균과 집중 위치<a class="headerlink" href="#error-energy" title="Permanent link">#</a></h2>
-<p>평균 오차 하나로는 오차가 넓게 퍼졌는지, 급기구나 제트 부근에 집중됐는지 구분할 수 없다. MAE 는 평균적인 차이를, 오차 제곱합의 위치별 분포는 큰 오차가 어디에서 발생하는지를 보여 준다. 같은 예측의 두 측면이다.</p>
-<p>보관된 indoor 실험에서는 오차 제곱합의 88%가 정답 크기 상위 1% 화소에 집중됐다. 이 결과는 전체 평균과 함께 국소 오차를 확인하는 이유를 보여 준다. 이 측정은 해당 데이터 세대의 실험 결과다. 입력 생성 방법과 평가 범위가 다른 결과를 하나의 성능표로 합치지 않는다.</p>
-<p class="evidence"><a href="history.html#legacy-error-energy">당시 오차 분포표와 분석 조건</a> · <a href="metrics.html#interpretation">MAE·relative L2·R²를 읽는 기준</a></p>
+<h2 id="error-energy">Indoor — 평균 오차와 차이가 큰 위치<a class="headerlink" href="#error-energy" title="Permanent link">#</a></h2>
+<p>아래 그림은 case 0003의 높이 1 m 단면이다. 왼쪽은 CFD, 가운데는 이 case 를 test 에 배정한 fold 03 모델의 예측, 오른쪽은 같은 위치의 절대오차다. 위쪽 행은 velocity magnitude, 아래쪽 행은 temperature 를 보여 준다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/indoor-0003-cfd-ai.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/indoor-0003-cfd-ai.png" alt="실내 case 0003의 높이 1 m 단면에서 CFD, fold 03 AI 예측, 절대오차를 비교한 그림. 위는 속력, 아래는 온도이며 회색은 fluid mask 밖이다." loading="lazy"></a><figcaption class="caption">속력의 차이는 중앙의 빠른 흐름 주변에 모이고, 온도의 차이는 오른쪽 구조물 경계에서 크게 나타난다. CFD 와 예측은 같은 위치·mask·색 범위를 사용한다. · <a href="assets/case-evidence/indoor-0003-cfd-ai.svg" target="_blank" rel="noopener">SVG</a></figcaption></figure>
+<div class="tw"><table><thead><tr><th>이 단면의 평가 대상</th><th>평균 절대오차</th><th>최대 절대오차</th></tr></thead><tbody>
+<tr><td>velocity magnitude</td><td>0.08635 m/s</td><td>1.09440 m/s</td></tr>
+<tr><td>temperature</td><td>0.41405 °C</td><td>21.18235 °C</td></tr>
+</tbody></table></div>
+<p>온도는 fluid 영역에서 평균 0.41405 °C 차이가 나지만, 가장 큰 차이는 21.18235 °C 다. 평균과 오차 그림을 함께 읽으면 오차가 넓게 퍼져 있는지, 일부 위치에 집중되어 있는지 알 수 있다. 이 표는 case 0003의 높이 1 m 단면을 요약한다. 앞의 성능표는 각 fold 의 test 단면을 집계한 결과다.</p>
+<details><summary>그림의 색 범위와 계산 조건</summary>
+<p>모델이 출력한 256 × 256 grid 에서 방의 단면 영역을 표시한다. 오차는 색 범위에 맞춰 표시하기 전의 원래 값으로 계산하며, fluid mask 안의 29,190개 위치를 사용한다.</p>
+<div class="tw"><table><thead><tr><th>그림</th><th>CFD·예측 공통 범위</th><th>절대오차 범위</th><th>원자료에서 확인할 값</th></tr></thead><tbody>
+<tr><td>velocity magnitude</td><td>0–2.7 m/s</td><td>0–1 m/s</td><td>CFD 최댓값 2.31879 m/s, 예측 최댓값 1.31121 m/s</td></tr>
+<tr><td>temperature</td><td>22–37 °C</td><td>0–20 °C</td><td>CFD 최댓값 50.89727 °C, 예측 최댓값 37.19689 °C</td></tr>
+</tbody></table></div>
+<p>범례 끝의 삼각형은 표시 범위 밖 값에 쓰는 색을 가리킨다. 속력의 절대오차는 두 velocity 벡터의 크기 차이이며, 방향까지 비교하는 벡터 오차는 별도 지표다. 예측은 저장된 fold 03 가중치의 평가용 네트워크를 CPU fp32 로 실행한 결과다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/indoor_grid_eval.npz">CFD·예측·mask 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/indoor-prediction.json">모델과 실행 조건</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/indoor-error.json">표시 범위와 오차</a></p>
+</details>
+<p class="evidence"><a href="history.html#legacy-error-energy">오차 집중도를 분석한 이전 실험</a> · <a href="metrics.html#interpretation">지표를 읽는 기준</a></p>
+<h2 id="wss-prediction">WSS — 같은 벽면의 CFD 와 예측<a class="headerlink" href="#wss-prediction" title="Permanent link">#</a></h2>
+<p>WSS 는 공기가 기도 벽에 가하는 접선 방향의 단위 면적당 힘이다. 아래 그림은 비강 case 0081, 형상 009의 흡기 9.8 L/min 조건에서 같은 벽면의 CFD 와 AI 예측을 비교한다. 100-gp fold 01 모델의 test 결과다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/mesh-0081-wss.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/mesh-0081-wss.png" alt="비강 case 0081의 같은 벽면 mesh에서 CFD WSS, AI 예측 WSS, 절대오차를 같은 시점으로 비교한 그림. 단위는 N/m²다." loading="lazy"></a><figcaption class="caption">CFD 와 AI 예측 모두 그림 오른쪽 끝의 WSS 가 크다. 왼쪽 아래의 높은 WSS 는 AI 예측에서 약하게 나타나며, 오른쪽 절대오차 그림에서 그 위치를 확인할 수 있다. · <a href="assets/case-evidence/mesh-0081-wss.svg" target="_blank" rel="noopener">SVG</a></figcaption></figure>
+<p>벽면 전체의 면적가중 MAE 는 <strong>0.01558 N/m²</strong>다. 각 vertex 에 주변 삼각형의 면적을 나누어 주고, 그 면적으로 오차를 가중한다. 화면에서 보이는 면의 분포와 함께 벽면 전체의 수치를 읽는다.</p>
+<details><summary>벽면 색 표시와 전체 오차의 계산 범위</summary>
+<p>CFD 와 예측은 0–0.25 N/m², 절대오차는 0–0.20 N/m² 범례를 사용한다. 각 삼각형의 색은 세 vertex 값의 평균이다. 전체 오차는 134,887개 vertex 와 269,417개 삼각형을 사용하며, 현재 시점에서 가려진 벽면도 포함한다.</p>
+<p>원래 예측의 최솟값은 −0.00048 N/m² 이며, 그림에서는 0 아래의 값도 범례 하단 색으로 표시한다. 오차 계산에는 이 예측값을 그대로 사용한다. 원자료의 최대 절대오차는 0.23088 N/m² 다.</p>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/data/wss_0081.npz">벽면·CFD·예측 원자료</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/wss-0081.json">평가 조건과 면적가중 오차</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/metadata.json">데이터·모델 및 그림 조건</a></p>
+</details>
+
 <h2 id="application-results">Airvue — 원본과 변경안에서 결과 읽기<a class="headerlink" href="#application-results" title="Permanent link">#</a></h2>
-<p>제품에서는 원본 기도와 변경한 기도의 예측 결과를 나란히 놓고 유속 분포와 압력강하를 읽는다. 아래 화면의 두 열은 원본과 변경안이다. CFD 정답과 AI 예측을 대조하는 정확도 검증 그림과는 비교 대상이 다르다.</p>
-<figure class="wiki-figure"><a class="image-link" href="assets/airvue-results.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/airvue-results.png" alt="Airvue에서 원본 기도와 변경안을 나란히 표시하고 유선, 유속 색 범례, 압력강하를 비교한 실제 결과 화면" loading="lazy"></a><figcaption class="caption">실제 Airvue 결과 화면. 원본·변경안의 유선과 유속 분포, 압력강하를 함께 비교한다. 유속은 m/s, pressure 와 압력강하는 Pa 로 읽는다. <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/.github/readme-assets/results.png">화면 원본</a> · <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/README.md#L44-L70">제품 결과 설명</a></figcaption></figure>
+<p>Airvue 는 같은 유량에서 원본 기도와 변경한 기도의 AI 예측을 나란히 보여 준다. 단면의 색으로 속력과 pressure 분포를 보고, 벽면의 색으로 WSS 를 읽는다. 아래 geo03 예시의 좌우 화면은 각각 원본과 변경안이다.</p>
+<details><summary>유량 조건을 선택하는 실제 화면</summary>
+<p>상단에서 흡기·호기와 유량을 고르고, 유속·압력·WSS 탭으로 표시할 물리량을 바꾼다. 이 화면은 원본 형상에서 흡기 19.6 L/min 을 선택한 상태다. 아래 카드에는 예측한 흐름에서 계산한 좌우 유량과 압력강하가 표시된다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-flow-condition.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-flow-condition.png" alt="Airvue geo03 원본 결과에서 흡기 19.6 L/min을 선택한 실제 화면. 상단에 유량 선택, 중앙에 속력 단면, 하단에 좌우 유량과 압력강하가 표시된다." loading="lazy"></a><figcaption class="caption">원본 형상의 조건 선택 화면. 속력 범례는 0–4 m/s 이며, 단면 이동 막대로 기도 안의 위치를 바꿔 볼 수 있다.</figcaption></figure>
+</details>
+<p>형상 비교에는 원본과 변경안 모두 <strong>흡기 9.8 L/min</strong>을 사용한다. 같은 시점과 색 범위로 두 결과를 놓으면, 형상이 달라진 곳의 분포 차이를 직접 볼 수 있다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-speed.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-speed.png" alt="Airvue geo03 원본과 변경안의 흡기 9.8 L/min 속력 결과를 좌우에 표시한 실제 화면. 양쪽은 같은 시점과 0–2 m/s 범례를 공유한다." loading="lazy"></a><figcaption class="caption">원본과 변경안의 19번째 단면에서 속력 분포를 비교한다. 아래 카드는 좌우 유량 비율과 압력강하를 각 형상에 대해 보여 준다.</figcaption></figure>
+<div class="tw"><table><thead><tr><th>이 화면에서 읽는 값</th><th>원본</th><th>변경안</th><th>의미</th></tr></thead><tbody>
+<tr><td>좌·우 유량 비율</td><td>48.7% · 51.3%</td><td>49.3% · 50.7%</td><td>양쪽 기도로 나뉘는 유량의 비율</td></tr>
+<tr><td>압력강하</td><td>5.40 Pa</td><td>5.66 Pa</td><td>콧구멍 측과 비인두 측 pressure 의 차이</td></tr>
+</tbody></table></div>
+<p>이 예시에서는 좌우 유량 비율이 서로 가까워지고 압력강하는 증가한다. 형상 변경에 따른 차이를 각 지표로 읽은 결과다.</p>
+<details><summary>같은 형상의 pressure 와 WSS 화면</summary>
+<p>아래 두 화면도 같은 geo03 원본·변경안과 흡기 9.8 L/min 조건이다. pressure 는 기도 내부 단면을, WSS 는 기도 벽면을 보여 준다.</p>
+<figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-pressure.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-pressure.png" alt="Airvue geo03 원본과 변경안의 같은 단면에 pressure를 표시한 실제 화면. 공통 범례는 −15–0 Pa이고 하단에 각 형상의 압력강하가 표시된다." loading="lazy"></a><figcaption class="caption">단면의 색은 해당 위치의 pressure 다. 아래 압력강하 카드는 콧구멍 측과 비인두 측의 차이를 Pa 로 보여 준다.</figcaption></figure><figure class="wiki-figure"><a class="image-link" href="assets/case-evidence/airvue-compare-wss.png" target="_blank" rel="noopener" title="원본 크기로 보기"><img src="assets/case-evidence/airvue-compare-wss.png" alt="Airvue geo03 원본과 변경안의 기도 벽면에 WSS를 표시한 실제 화면. 공통 범례는 0–0.12 N/m²이고 색 범위는 99 백분위까지로 선택되어 있다." loading="lazy"></a><figcaption class="caption">벽면 WSS 는 N/m² 로 읽는다. 화면의 색 범위는 99 백분위까지로 설정되어 있으며, 표시된 상한은 0.12 N/m² 다. 붉은 부위는 WSS 가 큰 위치다.</figcaption></figure>
+</details>
+<p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/results/airvue.json">화면의 조건·표시값·모델 정보</a> · <a href="https://github.com/englink-dev/aicfd/blob/5fee89b22cc2b23ef8e63bb593fd43b041c35d23/docs/evidence/wiki-20261202/metadata.json">캡처별 출처</a> · <a href="https://github.com/englink-dev/airvue/blob/83f3de3ae09362485efa5b9810abd380fa64216f/README.md#L44-L70">Airvue 결과 화면 설명</a></p>
+
 <h2 id="batch-independence">지표 집계 — batch 분할과 무관한 평균<a class="headerlink" href="#batch-independence" title="Permanent link">#</a></h2>
 <p>같은 sample 집합은 batch 를 어떻게 나눠도 같은 결과를 내야 한다. 각 sample 에서 지표를 먼저 계산하고, batch 의 평균을 sample 수로 가중하면 전체 sample 평균과 같아진다.</p>
-<details><summary>집계 검증에 기록된 비교값</summary><p>기존 검증 기록에서는 batch 크기 1·2·3·4·6·12에서 여섯 지표가 소수점 9자리까지 같았다. sample 을 구분하지 않고 batch 전체를 한 번에 계산한 비교값은 2.01과 1.57이었다. 작은 값 1.57을 기준으로 약 28% 차이다.</p><p>이 수치는 batch 단위 집계가 결과를 바꿀 수 있음을 보여 주는 계산 검증 기록이다. 어떤 field 의 예측이 더 좋은지를 비교한 성능표는 아니다.</p><p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/validation.html#L256-L261">기록된 집계 검증값</a></p></details>
+<details><summary>집계 검증에 기록된 비교값</summary><p>기존 검증 기록에서는 batch 크기 1·2·3·4·6·12에서 여섯 지표가 소수점 9자리까지 같았다. batch 전체를 한 번에 계산한 비교값은 2.01과 1.57이었다. 작은 값 1.57을 기준으로 약 28% 차이다.</p><p>같은 sample 을 사용해도 batch 전체를 한 번에 계산하면 집계값이 달라진다. sample 별 계산과 sample 수 가중 평균을 함께 적용하면 batch 를 나눈 방식과 관계없이 같은 평균을 얻는다.</p><p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/validation.html#L256-L261">기록된 집계 검증값</a></p></details>
 <h2 id="wss-robustness">WSS — 극단값에 덜 민감한 대표값<a class="headerlink" href="#wss-robustness" title="Permanent link">#</a></h2>
 <p>WSS 분포를 하나의 값으로 요약할 때 일부 큰 값이 평균을 얼마나 바꾸는지 확인한 실측이다. 분석 대상은 부호 있는 질량유량 라벨 s 의 절댓값을 3/2승한 값으로 나눈 WSS, <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">X</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.138em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1132em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/∣</span><span class="mord mathnormal">s</span><span class="mord"><span class="mord">∣</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">3/2</span></span></span></span></span></span></span></span></span></span></span></span>이다. |s| 한 단위는 10⁻⁴ kg/s 에 해당한다.</p>
-<p>표의 원본은 분석에 사용한 전체 집계이고, 아래 fold 1 비교와 범위를 구분한다. 표의 원본 값은 N/m², 나머지 행은 원본에 대한 변화율이다.</p>
+<p>표는 분석에 사용한 전체 WSS 표본의 통계를 보여 준다. 원본 값의 단위는 N/m² 이며, 나머지 행은 값을 크게 바꾼 뒤 통계가 얼마나 달라지는지 나타낸다.</p>
 <div class="tw"><table>
 <thead>
 <tr>
@@ -187,7 +239,7 @@ body.collapsed main{padding-left:3.2rem}
 </tbody>
 </table></div>
 <p>상위 한 개의 값을 1,000배로 바꾸거나 상위 0.1%를 100배로 바꾼 비교에서 중앙값은 기록된 정밀도 안에서 그대로였고 RMS 는 크게 증가했다. fold 1에서는 면적 질량의 10%를 100배로 바꾸었을 때 중앙값 변화가 없었으며 RMS 는 8,113%, 평균은 3,646% 증가했다.</p>
-<p>이 결과는 WSS 분포의 잔여 scale 과 꼬리를 요약할 때 면적가중 중앙값을 사용하는 근거다. WSS 를 학습 공간으로 바꾸는 물리적 크기 계수는 해석 설정값에서 정하며, 이 통계의 오염 내성과 역할이 다르다. <a href="nondim.html#remark-7">nondim Remark 7</a>과 <a href="nondim.html#wss-reference-stress">WSS 크기 계수</a>에서 두 값을 구분한다.</p>
+<p>면적가중 중앙값은 일부 큰 값의 영향을 적게 받아 WSS 분포의 대표적인 크기를 요약하는 데 쓴다. WSS 를 학습 공간으로 바꾸는 물리적 크기 계수는 해석 설정값에서 정한다. <a href="nondim.html#remark-7">nondim Remark 7</a>과 <a href="nondim.html#wss-reference-stress">WSS 크기 계수</a>에서 두 값을 구분한다.</p>
 <p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/validation.html#L262-L296">오염 조건과 통계의 보관 기록</a></p>
 <h2 id="wss-exponent">WSS — 유속에 따른 증가율<a class="headerlink" href="#wss-exponent" title="Permanent link">#</a></h2>
 <p>같은 형상에서 유속 조건만 바꾼 조합을 비교하고, WSS 가 유속의 몇 제곱에 가깝게 증가하는지 면적가중 로그–로그 기울기로 읽은 결과다. 전체 평균, 형상별 값, 면 단위 값은 집계 범위가 다르다.</p>
@@ -213,14 +265,14 @@ body.collapsed main{padding-left:3.2rem}
 </tr>
 </tbody>
 </table></div>
-<p>전체 평균 기울기 1.43과 형상별 범위 1.33~1.58은 현재 변환에 사용하는 유도 지수 3/2에 가깝다. 변환의 지수는 이 평균에 맞춰 다시 fitting 하지 않고, 물리적 유도에서 얻은 3/2를 쓴다. 면 단위의 넓은 범위는 전체 형상의 지수와 구분해 읽는다.</p>
+<p>전체 평균 기울기 1.43과 형상별 범위 1.33~1.58은 현재 변환에 사용하는 유도 지수 3/2에 가깝다. 변환에는 물리적 유도에서 얻은 지수 3/2를 사용한다. 면 단위 지수의 넓은 범위는 벽의 위치에 따라 WSS 증가율이 달라지는 모습을 보여 준다.</p>
 <p class="evidence"><a href="https://github.com/englink-dev/aicfd/blob/eea8563a32dcff0324797dad127a8d0e81a48d64/docs/wiki/validation.html#L297-L323">지수 측정의 보관 기록</a> · <a href="nondim.html#wss-reference-stress">WSS 변환의 물리적 기준</a></p>
 <h2 id="sensor-sensitivity">aicfd-grid-indoor-physical — 센서 주변의 온도 분포<a class="headerlink" href="#sensor-sensitivity" title="Permanent link">#</a></h2>
-<p>센서 다섯 점의 온도는 예측 모델의 조건 입력이다. 센서 주변의 온도가 균일하지 않으면, 설치 위치가 달라졌을 때 다른 값을 입력할 수 있다. 아래 실측은 각 센서 좌표에서 반경 5·10·20 cm 안의 CFD 온도 표준편차를 비교한 것이다.</p>
+<p>센서 다섯 점의 온도는 예측 모델의 조건 입력이다. 센서 주변의 온도 분포에 따라 설치 위치를 옮겼을 때 입력값이 달라지는 정도도 달라진다. 아래 실측은 각 센서 좌표에서 반경 5·10·20 cm 안의 CFD 온도 표준편차를 비교한 것이다.</p>
 <figure class="wiki-figure">
 <svg class="diagram" viewBox="0 0 820 330" role="img" aria-labelledby="sensor-chart-title sensor-chart-desc">
 <title id="sensor-chart-title">센서 주변 온도의 분포</title>
-<desc id="sensor-chart-desc">센서 반경 5 cm 안의 CFD 온도 표준편차. 기록된 case 범위의 최댓값은 S1 0.03도, S3 0.07도, S4 0.52도, S2 1.44도, S5 1.70도다. 위치 이동에 따른 온도 변화량을 직접 나타내는 값은 아니다.</desc>
+<desc id="sensor-chart-desc">센서 반경 5 cm 안의 CFD 온도 표준편차. 기록된 case 범위의 최댓값은 S1 0.03도, S3 0.07도, S4 0.52도, S2 1.44도, S5 1.70도다. 표준편차는 센서 주변 영역의 온도 차이를 요약한다.</desc>
 <g font-family="inherit" fill="currentColor">
 <text x="20" y="26" font-size="18" font-weight="700">반경 5 cm 안의 온도 표준편차</text>
 <text x="20" y="50" font-size="14">각 센서에서 분석한 case 범위의 최댓값 · 단위 °C</text>
@@ -230,7 +282,7 @@ body.collapsed main{padding-left:3.2rem}
 <g fill="var(--accent)"><rect x="80" y="75" width="10.8" height="25" rx="3"/><rect x="80" y="116" width="25.2" height="25" rx="3"/><rect x="80" y="157" width="187.2" height="25" rx="3"/><rect x="80" y="198" width="518.4" height="25" rx="3"/><rect x="80" y="239" width="612" height="25" rx="3"/></g>
 <g font-family="inherit" fill="currentColor" font-size="14"><text x="104" y="93">0.03</text><text x="118" y="134">0.07</text><text x="280" y="175">0.52</text><text x="612" y="216">1.44</text><text x="706" y="257">1.70</text><text x="80" y="299" text-anchor="middle">0</text><text x="260" y="299" text-anchor="middle">0.5</text><text x="440" y="299" text-anchor="middle">1.0</text><text x="620" y="299" text-anchor="middle">1.5</text><text x="728" y="299" text-anchor="middle">1.8 °C</text></g>
 </svg>
-<figcaption class="caption">S2·S5 주변은 S1·S3 보다 온도 분포가 더 불균일하다. 막대는 아래 표의 5 cm 범위 상단값을 그린 것이며, 센서를 5 cm 옮겼을 때의 변화량과는 구분한다.</figcaption>
+<figcaption class="caption">S2·S5 주변은 S1·S3 보다 온도 분포가 더 불균일하다. 막대는 각 센서 좌표에서 반경 5 cm 안의 온도 표준편차를 구한 뒤, 분석한 case 중 가장 큰 값을 표시한 것이다.</figcaption>
 </figure><div class="tw"><table>
 <thead>
 <tr>
@@ -279,7 +331,7 @@ body.collapsed main{padding-left:3.2rem}
 </tr>
 </tbody>
 </table></div>
-<p>S1·S3 주변은 조사한 범위에서 변화가 작고, S2·S5 주변은 case 에 따라 온도 분포가 크게 달라진다. 표의 수치는 주변 영역의 표준편차이며 특정 방향으로 센서를 옮겼을 때의 온도 변화량은 아니다.</p>
+<p>S1·S3 주변은 조사한 범위에서 변화가 작고, S2·S5 주변은 case 에 따라 온도 분포가 크게 달라진다. 표의 표준편차가 클수록 센서 주변 영역에서 온도 차이가 크다.</p>
 <details><summary>측정 범위와 센서 좌표</summary><p>표의 구간은 분석에 사용한 저부하~고부하 case 범위다. 좌표는 해당 방의 CFD 해석 좌표계이며 단위는 m 다.</p>
 <div class="tw"><table>
 <thead>
