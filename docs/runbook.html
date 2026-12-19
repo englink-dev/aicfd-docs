@@ -118,7 +118,7 @@ body.collapsed main{padding-left:3.2rem}
 <a class="toc-l2" href="#building-regen" data-target="building-regen">aicfd-grid-building-physical — 학습 데이터 준비</a>
 <a class="toc-l3" href="#1-fp32" data-target="1-fp32">CFD에서 전체 높이 데이터 만들기</a>
 <a class="toc-l3" href="#5-uint16" data-target="5-uint16">전체 높이 원본에서 학습용 데이터 만들기</a>
-<a class="toc-l3" href="#3-clip" data-target="3-clip">물리값을 제한하는 범위와 저장하는 범위</a>
+<a class="toc-l3" href="#3-clip" data-target="3-clip">uint16 변환 시 물리값을 제한하는 범위</a>
 <a class="toc-l3" href="#2-o1" data-target="2-o1">분포에서 보간과 저장 상태 확인하기</a>
 <a class="toc-l3" href="#4" data-target="4">저장 범위를 변경하는 경우</a>
 <a class="toc-l2" href="#retest" data-target="retest">학습된 결과 다시 평가하기</a>
@@ -138,7 +138,7 @@ body.collapsed main{padding-left:3.2rem}
 <p>모델의 예측 결과를 다시 확인하려면 학습된 가중치와 설정, 그 학습에 사용한 데이터를 함께 보관해야 한다. 원래 지표와 비교 그림까지 연결되어 있으면 새 평가에서 무엇이 달라졌는지 확인할 수 있다.</p>
 <p>재평가는 같은 모델로 테스트 지표와 그림을 다시 만드는 작업이다. 기존 결과를 보관한 뒤 새 평가의 데이터와 조건을 기록한다. 파일별 보존 범위와 갱신 동작은 <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-operations.md#결과-보존과-재평가-입력">결과 보존·재평가 기술 참조</a>에 있다.</p>
 <h2 id="building-regen">aicfd-grid-building-physical — 학습 데이터 준비<a class="headerlink" href="#building-regen" title="Permanent link">#</a></h2>
-<p>aicfd-grid-building-physical은 건물 주변 CFD의 유속·압력과 형상을 높이별 단면으로 정리한다. 보관된 1,392 case에는 학습할 높이까지 선택한 데이터가 있어 이 단계부터 사용할 수 있다. <a href="preprocessing.html#building-physical-h5">데이터셋 설명</a>은 각 단면에 무엇이 들어 있는지 보여 준다.</p>
+<p>등록된 1,392 case 의 Fluent CAS 와 DAT 는 OMV <code>Building/4.case_data</code> 에 있다. 세 단계 모두 OMV <code>Building/7.aicfd_dataset/aicfd-grid-building-physical/h5/dat-rbfi150/</code> 아래에 저장한다. <a href="preprocessing.html#building-physical-h5">데이터셋 설명</a>에서 각 단면에 담긴 값을 확인할 수 있다.</p>
 <figure class="wiki-figure">
 <div class="diagram"><ol class="flow-steps">
 <li class="flow-step"><strong>CFD 결과</strong><span>좌표·물리량·형상</span></li>
@@ -149,15 +149,15 @@ body.collapsed main{padding-left:3.2rem}
 <figcaption class="caption">CFD에서 새로 만드는 경우의 흐름이다. 전체 높이 원본이 있으면 압축부터, 학습 범위까지 정리된 데이터가 있으면 학습 준비부터 시작한다.</figcaption>
 </figure>
 <h3 id="1-fp32">CFD 에서 전체 높이 데이터 만들기<a class="headerlink" href="#1-fp32" title="Permanent link">#</a></h3>
-<p>CFD의 좌표·물리량과 형상을 같은 단면 격자로 옮긴다. 그 결과 각 높이에서 건물이 차지하는 영역과 주변 공기의 유속·압력을 같은 위치로 읽을 수 있다.</p>
+<p>저장소 루트에서 <code>python scripts/preprocess/preprocess.py</code> 를 실행한다. CAS 에서 구한 유체셀 중심과 DAT 의 속도·정압·k 를 같은 전역 셀 번호로 연결한다. 각 픽셀 중심에서 가까운 유체셀 150개로 RBF 보간하고 유체 면적 비율을 한 번 곱한다. 이 값을 clipping 없이 <code>fp32/gt</code> 에 저장한다.</p>
 <p>생성 결과에서는 case 수와 실제 단면 높이를 확인하고, 형상과 물리량이 같은 위치를 가리키는지 대조한다. 중단한 작업을 이어가는 기준과 저장 위치는 <a href="https://github.com/englink-dev/aicfd/blob/master/docs/md/wiki-operations.md#전체-높이-데이터-생성">전체 높이 데이터 생성 절차</a>에서 확인한다.</p>
 <h3 id="5-uint16">전체 높이 원본에서 학습용 데이터 만들기<a class="headerlink" href="#5-uint16" title="Permanent link">#</a></h3>
-<p><code>preprocess.py --compress</code>를 실행하면 전체 높이 FP32 생성 직후 CUDA로 uint16 H5를 만든다. 로컬 FP32 원본에서 시작할 때는 <code>compress.py</code>를 실행한다. <code>section_utils.py --case-data-dir</code>에 Fluent 케이스 경로를 전달해 학습용 높이를 선택한다.</p>
-<p>전체 높이 원본을 압축해 저장 크기를 줄인 다음 학습에 사용할 높이를 고른다. Fluent가 압력과 유속 그림을 출력하도록 지정한 높이를 포함하고, 그보다 높은 곳에 건물이 남아 있으면 마지막 건물 단면까지 포함한다.</p>
+<p><code>python scripts/preprocess/compress.py</code> 는 OMV 의 전체 높이 FP32 를 CUDA 로 양자화·압축해 <code>uint16/gt</code> 에 저장한다. 처음부터 두 단계를 함께 실행하려면 <code>python scripts/preprocess/preprocess.py --compress</code> 를 사용한다.</p>
+<p><code>python scripts/preprocess/section_utils.py</code> 는 OMV 의 Fluent journal 에서 압력과 속도 그림을 모두 지정한 최고 높이를 찾는다. 그 위에 건물이 남아 있으면 마지막 건물 단면까지 포함한다. 이렇게 선택한 <code>uint16/gt_z_fluent</code> 를 학습 장비의 저장소 아래 <code>data/h5/uint16/gt_z_fluent</code> 에 준비한다.</p>
 <p>학습용 데이터에서는 선택한 높이가 맞는지, 압축한 값을 원래 단위로 읽었을 때 분포가 유지되는지 확인한다. 파일 형식과 기존 출력 처리 방식은 <a href="https://github.com/englink-dev/aicfd/blob/master/docs/md/wiki-operations.md#압축과-높이-선택">압축·높이 선택 기술 참조</a>에 있다.</p>
-<h3 id="3-clip">물리값을 제한하는 범위와 저장하는 범위<a class="headerlink" href="#3-clip" title="Permanent link">#</a></h3>
-<p>전처리의 clip은 사용할 물리값의 범위를 정한다. 저장 범위는 이 값을 파일에 기록하고 원래 단위로 읽는 기준이다. 전처리에서 채택한 값을 저장 범위가 담을 수 있어야 같은 물리량을 다시 읽을 수 있다.</p>
-<p>유속 크기를 제한할 때에는 벡터의 모든 방향 성분을 같은 비율로 줄인다. 그러면 속력은 줄어들어도 흐름의 방향은 유지된다. 물리량별 실제 범위는 <a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-operations.md#clip과-uint16-저장-범위">전처리·저장 범위 표</a>에 정리했다.</p>
+<h3 id="3-clip">uint16 변환 시 물리값을 제한하는 범위<a class="headerlink" href="#3-clip" title="Permanent link">#</a></h3>
+<p>uint16 으로 변환할 때만 속도 각 성분을 −120~120 m/s, 정압을 −12,000~4,000 Pa, k 를 0~1,000 m²/s² 로 제한한다. 속도 세 성분은 각각 처리한다. Fluent 의 속력 0~100 m/s 는 그림에 쓰는 색상 범위다.</p>
+<p>학습 시 같은 범위를 써서 물리값을 복원한다. FP32 파일에 기록된 채널별 최솟값·최댓값과 범위를 벗어난 개수를 <a href="https://github.com/englink-dev/aicfd/blob/master/docs/md/wiki-operations.md#clip과-uint16-저장-범위">저장 범위 표</a>와 대조한다.</p>
 <h3 id="2-o1">분포에서 보간과 저장 상태 확인하기<a class="headerlink" href="#2-o1" title="Permanent link">#</a></h3>
 <p>단면에서 큰 값이 나타난 위치를 원본 CFD와 비교하면 실제로 흐름이 빠른 곳인지, 보간하거나 저장하면서 차이가 생긴 곳인지 알 수 있다. 최댓값과 함께 그 주변의 값이 어떻게 이어지는지도 확인한다.</p>
 <div class="tw"><table><thead><tr><th>확인할 것</th><th>그 결과로 알 수 있는 것</th></tr></thead><tbody>
@@ -187,15 +187,15 @@ body.collapsed main{padding-left:3.2rem}
 </tbody></table></div>
 <p><a href="https://github.com/englink-dev/aicfd/blob/c2f8264083387b1c330eb0faa01348088bd76605/docs/md/wiki-operations.md#예상과-다른-평가값-조사">원본 분포·집계·정규화의 조사 순서</a>에서 구체적인 확인 항목을 볼 수 있다.</p>
 <h2 id="implementation">구현과 실행 위치<a class="headerlink" href="#implementation" title="Permanent link">#</a></h2>
-<p>아래 코드는 <code>aicfd-grid-building-physical</code> 의 확인 위치다. 링크는 확인한 commit 에 고정되어 있다. H5 압축 읽기에 필요한 라이브러리와 구체적인 실행 옵션도 해당 파일에 있다.</p>
+<p>아래 코드는 <code>aicfd-grid-building-physical</code> 의 확인 위치다. H5 압축 읽기에 필요한 라이브러리와 구체적인 실행 옵션도 해당 파일에 있다.</p>
 <div class="tw implementation"><table>
-<thead><tr><th>설명한 동작</th><th>파일·함수</th><th>코드 범위</th></tr></thead>
+<thead><tr><th>설명한 동작</th><th>파일·함수</th><th>코드 위치</th></tr></thead>
 <tbody>
-<tr><td>전체 높이 H5 저장과 재개 기록</td><td>preprocess.py — save_as_h5 및 실행부</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/0a436d8472b8adf4583697f6228ee35241d55e7c/scripts/preprocess/preprocess.py#L44-L62">H5 저장</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/0a436d8472b8adf4583697f6228ee35241d55e7c/scripts/preprocess/preprocess.py#L127-L183">case 선택·완료 기록</a></td></tr>
-<tr><td>물리량 clip 과 velocity 방향 보존</td><td>pp_utils.py — CLIP_RANGE, vector_interpolation</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L43-L46">clip 범위</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/preprocess/pp_utils.py#L129-L140">범위 적용</a></td></tr>
-<tr><td>uint16 압축과 기존 파일 건너뛰기</td><td>compress.py — run_one, compress_files</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/0a436d8472b8adf4583697f6228ee35241d55e7c/scripts/preprocess/compress.py#L24-L204">범위·압축</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/0a436d8472b8adf4583697f6228ee35241d55e7c/scripts/preprocess/compress.py#L205-L228">출력 선택</a></td></tr>
-<tr><td>물리값 복원에 쓰는 저장 범위</td><td>dataset.py — compute_dataset_maxima</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/src/utils/dataset.py#L337-L350">복원 기준</a></td></tr>
-<tr><td>Fluent 출력 높이와 건물 단면 선택</td><td>section_utils.py — fluent_export_top, get_keep_length</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/0a436d8472b8adf4583697f6228ee35241d55e7c/scripts/preprocess/section_utils.py#L233-L258">높이 결정</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/0a436d8472b8adf4583697f6228ee35241d55e7c/scripts/preprocess/section_utils.py#L332-L342">실행 옵션</a></td></tr>
+<tr><td>CAS·DAT 읽기와 유체셀 보간</td><td>fluent.py, pp_utils.py</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/scripts/preprocess/fluent.py">OMV 경로·유체셀 중심</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/scripts/preprocess/pp_utils.py#L11-L51">RBF 보간</a></td></tr>
+<tr><td>전체 높이 H5 저장과 재개 기록</td><td>preprocess.py — save_as_h5 및 실행부</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/scripts/preprocess/preprocess.py#L45-L140">FP32 저장</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/scripts/preprocess/preprocess.py#L143-L197">case 선택·완료 기록</a></td></tr>
+<tr><td>uint16 압축과 기존 파일 건너뛰기</td><td>compress.py — quantize, run_one, compress_files</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/scripts/preprocess/compress.py#L170-L228">양자화·압축·출력 선택</a></td></tr>
+<tr><td>저장과 복원에 쓰는 범위</td><td>field_storage.py, dataset.py</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/src/utils/field_storage.py">채널별 범위</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/src/utils/dataset.py#L341-L351">복원 기준</a></td></tr>
+<tr><td>Fluent 출력 높이와 건물 단면 선택</td><td>section_utils.py — fluent_export_top, get_keep_length</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/810f82840f405f507694d20b7d719749a6f214cb/scripts/preprocess/section_utils.py#L239-L345">높이 결정·실행 옵션</a></td></tr>
 <tr><td>재평가 입력·갱신 파일·실행 옵션</td><td>retest.py — load_output_cfg, FoldRetester.retest, parse_args</td><td><a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L227-L234">입력 설정</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L314-L342">그림·checkpoint 갱신</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L346-L407">fold·보고서</a> · <a href="https://github.com/englink-dev/aicfd-grid-building-physical/blob/579e8a532d9bda22be82bcc600662542f7dca479/scripts/prediction/retest.py#L414-L434">실행 옵션</a></td></tr>
 </tbody></table></div>
 
