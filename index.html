@@ -440,6 +440,10 @@ body.collapsed main{padding-left:3.2rem}
 </code></pre>
 <p><code>scripts/train.py</code> 가 fold 를 순회하고, 각 fold 안에서 epoch 을 돌리며 검증 loss 가 개선되지 않으면 조기 종료한다
 (patience 초과 시 최고 성능 checkpoint 로 복원). fold 종료 시 post-hoc EMA 후보를 골라 test 를 돌리고 결과 csv 를 쓴다.</p>
+<p>여섯 저장소는 <code>model.adamw.use_8bit</code>가 <code>true</code>일 때
+<code>src/utils/optim.py</code>의 <code>BatchedSyncAdamW8bit</code>를 쓴다.
+bitsandbytes가 각 파라미터를 순서대로 갱신하고, CPU는 해당 갱신을 모두 요청한 뒤 GPU별로 한 번씩 완료를 기다린다.
+이 옵션이 없거나 <code>false</code>이면 PyTorch AdamW를 쓴다.</p>
 <h3 id="_6">데이터 적재<a class="headerlink" href="#_6" title="Permanent link">#</a></h3>
 <div class="tw"><table>
 <thead>
