@@ -232,7 +232,7 @@ inverse transform에서 같은 배율을 되돌린다. 그래서 나눗셈 뒤�
 <p class="lead">OpenFOAM 30건의 각 정점을 Grid의 가까운 내부 평면에 대응시킨다. 인접 면의 WSS 크기를 면적으로 가중 평균한 뒤, 그 정점의 <strong>기준 전단응력 D</strong>로 나누어 학습한다.</p>
 <p>흡기에서 <code>D(s) = √(μ Q (P(s) − P(0)) / V(s))</code>다. μ는 점성계수, Q는 처방 유량, P는 형상에서 구한 기준 정압, V는 입구부터 평면 s까지의 누적 체적이다. 시험에서는 각 예측값에 같은 D를 적용해 N/m²로 복원한다. <a href="../md/aicfd-mesh-nasal-physical.md">학습 자료와 단면 대응 방식</a></p>
 <details><summary>100-gp의 과거 체적 기준과 실험 기록 (deprecated)</summary>
-<p>이하의 Fluent 기준식과 측정값은 이전 세대와 기존 Airvue 추론을 설명한다. 30-gp의 학습과 평가에서는 사용하지 않는다.</p>
+<p>이하의 Fluent 기준식과 측정값은 이전 세대의 기록이다. 30-gp 학습·평가와 Airvue 추론에는 사용하지 않는다.</p>
 <p class="lead">같은 호흡 유량에서도 기도가 좁으면 공기가 더 빠르게 흐를 수 있다. WSS 는 이런 흐름이 벽에 만드는 전단응력의 크기다. 이 모델은 호흡 유량과 cavity 부피에 따른 큰 차이를 정규화하고, 남는 국소 형상의 영향을 학습한다.</p>
 
 <figure class="wiki-figure">
