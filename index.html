@@ -413,7 +413,7 @@ body.collapsed main{padding-left:3.2rem}
 <td>풍속·높이</td>
 <td>풍속·높이</td>
 <td>부호 있는 유량 라벨·퍼텐셜</td>
-<td>유속·단면적</td>
+<td>처방 유량·단면 potential·면적</td>
 </tr>
 <tr>
 <td>상태</td>
@@ -596,8 +596,8 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 </tr>
 <tr>
 <td><code>aicfd-mesh-nasal-physical</code></td>
-<td>물리 유도 지수 + 해석 설정값에서 온 상수</td>
-<td>면적가중 중앙값 32</td>
+<td>정점별 기준 전단응력 D</td>
+<td>WSS / D</td>
 </tr>
 </tbody>
 </table></div>
@@ -672,7 +672,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <td>슬라이스 높이, 센서 5점 온도 <code>T_S1..T_S5</code></td>
 <td>풍속, 슬라이스 높이</td>
 <td>유속, 슬라이스 높이</td>
-<td>유속 라벨, vertex 별 기도 단면적</td>
+<td>유량 라벨, 정점별 평면 단면의 potential과 면적</td>
 </tr>
 <tr>
 <td><strong>조건 개수·단위</strong></td>
@@ -680,7 +680,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <td>6 — mm, °C ×5</td>
 <td>2 — m/s, mm</td>
 <td>2 — 라벨, mm</td>
-<td>3 — 라벨(부호·크기 따로), cm²</td>
+<td>3 — 라벨, potential, cm²</td>
 </tr>
 <tr>
 <td><strong>조건 정규화</strong></td>
@@ -688,7 +688,7 @@ Dataset 변종은 단일 슬라이스(<code>DatasetImage</code>), 깊이 윈도�
 <td>raw ÷ <code>PINFO_DIVISORS</code> = [2800, 40, 40, 40, 40, 40]</td>
 <td>풍속÷100, 높이÷최대 높이</td>
 <td>유속÷100, 높이÷최대 높이</td>
-<td>라벨÷12, 단면적은 m² → cm² 환산만</td>
+<td>라벨÷100, potential, 단면적은 m² → cm²</td>
 </tr>
 <tr>
 <td><strong>조건을 넣는 방식</strong></td>
@@ -892,20 +892,19 @@ velocity 는 bias 가 0 이고 벽면 값도 0 이라 영향이 없다.</p>
 <h3 id="aicfd-mesh-nasal-physical">aicfd-mesh-nasal-physical<a class="headerlink" href="#aicfd-mesh-nasal-physical" title="Permanent link">#</a></h3>
 <p>유일한 mesh 모델이다. vertex 수가 가변인 삼각형 표면을 그대로 받아 <strong>vertex 별 스칼라 WSS</strong> 를 예측한다.
 격자도, 화소 공간도, Collator 도, 확산·AE 도 없다.</p>
-<pre><code>h5 (verts/faces, 면 중심 WSS, 면적, 유속, cavity 부피, vertex 별 단면적)
-  → normalize_positions → get_operators (Laplacian, 질량, eigenpair, gradient operator)   [디스크 캐시]
-  → physical_to_nondim → 면 값을 면적가중으로 vertex 에 뿌림
-  → net(features, 기하 연산자, FiLM(유속, 단면적)) → vertex 별 예측
-  → nondim_to_physical → metric (WSS 단위)
+<pre><code>data/h5/fp32/gt/NNNN.h5
+  → 표면적으로 정규화한 정점으로 메시 연산자 계산
+  → 면적가중 정점 WSS를 기준 전단응력 D로 나누어 학습
+  → DiffusionNet(dome xyz [cm], 기하 연산자, FiLM(유량 라벨, potential, 단면적))
+  → 정점별 예측을 N/m²로 복원 후 평가
 </code></pre>
 <ul>
-<li><strong>input scalar</strong>: 좌표, HKS, 또는 둘 다. HKS 는 디스크 캐시.</li>
-<li><strong>조건화</strong>: 단면적을 조건으로 같이 주는 이유는 WSS 를 정하는 국소 유속이 유량÷단면적이기 때문이다. 단면적은 벽 건너편까지 봐야 나오는 값이라 표면 위의 확산만으로는 복원되지 않는다. cavity 안에서 조화 퍼텐셜을 풀어 등위면 조각의 넓이를 vertex 마다 스칼라 하나씩 주고, 그 값으로 조건화한다 (구하는 법은 <a href="docs/preprocessing.html#section-area">전처리</a>, 조건 구성은 <a href="#io-spec">입출력 사양</a>). 유량이 절대 단위로 들어오므로 단면적도 절대 단위로 두어야 둘의 비가 유속이 된다.</li>
+<li><strong>학습 자료</strong>는 OpenFOAM 흡기 30건이다. <code>30-gp</code>는 aicfd-grid-nasal-physical과 공유하는 5개 분할이다.</li>
+<li><strong>조건화</strong>에는 각 정점에서 가까운 내부 평면의 potential과 면적을 쓴다. <a href="docs/md/aicfd-mesh-nasal-physical.md">전처리와 H5 구조</a></li>
 <li><strong>기하 연산자</strong>: Laplacian eigendecomposition 이 가장 오래 걸리므로 <code>(verts, faces)</code> 해시를 키로 디스크 캐시한다.</li>
 <li><strong>배치 크기는 1</strong> 이다. 여러 샘플을 묶어야 하면 <code>accum_steps</code> 로 기울기를 누적한다.</li>
 <li><strong>정밀도</strong>: 기하·확산 연산은 float32 고정, MLP 만 자동 혼합정밀도.</li>
-<li>크기 계수는 해석 설정값에서 정한다. ρ, ν, 라벨을 질량유량으로 바꾸는 상수가 전 케이스 공통이라
-  셋을 곱해 두면 target 이 dimensionless group 그 자체가 되고, 통계가 들어갈 자리가 없다.</li>
+<li>검증은 정점별 질량으로 가중한 무차원 L1 손실을 사용한다.</li>
 </ul>
 <p>평가 결과는 vertex 별 WSS 스칼라와 turbo 색을 담은 이진 PLY 로, 예측과 정답을 같은 색 범위로 나란히 저장한다.</p>
 <h4 id="flux">표면 flux 확장<a class="headerlink" href="#flux" title="Permanent link">#</a></h4>
